@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biobanco MHN — Acesso</title>
+ <meta name="biobank-api-base" content="http://127.0.0.1:8000/api">
+    <link rel="stylesheet" href="theme.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        uem: { green: '#009739', yellow: '#FFD100', red: '#E4002B', blue: '#005A87' },
+                        dark: { bg: '#0f172a', card: '#1e293b', text: '#f1f5f9', muted: '#94a3b8' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['Roboto Mono', 'monospace'] },
+                    borderRadius: { '2xl': '1rem', '3xl': '1.5rem', '4xl': '2rem' },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+
+        .fade-in { animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) both; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+        .glow-green { box-shadow: none; }
+
+        input:focus { outline: none; border-color: #14533A !important; box-shadow: 0 0 0 3px rgba(20,83,58,0.18); }
+
+        .btn-login {
+            background: #14533A;
+            transition: background-color 0.2s;
+        }
+        .btn-login:hover { background: #0E3B29; }
+        .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .stripe {
+            height: 4px;
+            background: linear-gradient(90deg, #009739 33%, #FFD100 33% 66%, #E4002B 66%);
+        }
+
+        .input-field {
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+    </style>
+</head>
+
+<body data-page="auth" class="bg-dark-bg text-dark-text min-h-screen flex items-center justify-center antialiased selection:bg-uem-green selection:text-white relative">
+
+    <!-- Login Card -->
+    <div class="relative z-10 w-full max-w-md px-4 fade-in app-login-shell">
+        <div class="bg-dark-card border border-gray-700/50 rounded-[2rem] shadow-2xl overflow-hidden glow-green app-login-card">
+
+            <!-- Stripe top -->
+            <div class="stripe"></div>
+
+            <div class="p-10">
+                <!-- Logo -->
+                <div class="flex flex-col items-center mb-10">
+                    <img src="assets/WhatsApp Image 2026-06-16 at 8.41.51 AM.png"
+                         alt="Biobanco de Biodiversidade Animal"
+                         class="h-24 w-auto object-contain mb-5">
+                    <h1 class="text-3xl font-bold text-white tracking-tight">Biobanco MHN</h1>
+                    <p class="text-dark-muted text-sm mt-1 font-mono">Sistema de Gestão Integrada</p>
+                </div>
+
+                <!-- Error message -->
+                <div id="loginError" class="hidden mb-5 p-3.5 bg-red-950/60 border border-red-800/50 text-red-400 text-sm rounded-xl flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                    <span id="loginErrorMsg"></span>
+                </div>
+
+                <!-- Form -->
+                <form id="loginForm" novalidate class="space-y-5">
+                    <!-- Utilizador -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-gray-500 mb-2 tracking-widest">Utilizador</label>
+                        <div class="relative group">
+                            <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-500 group-focus-within:text-uem-green transition-colors duration-200 pointer-events-none">
+                                <i data-lucide="user" class="w-5 h-5"></i>
+                            </span>
+                            <input
+                                type="text"
+                                id="loginUser"
+                                name="login"
+                                autocomplete="username"
+                                placeholder="admin.mhn"
+                                class="input-field w-full bg-gray-800/60 border border-gray-600 rounded-xl py-3.5 pl-12 pr-4 text-sm text-white placeholder-gray-500"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Senha -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-gray-500 mb-2 tracking-widest">Senha</label>
+                        <div class="relative group">
+                            <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-500 group-focus-within:text-uem-green transition-colors duration-200 pointer-events-none">
+                                <i data-lucide="lock" class="w-5 h-5"></i>
+                            </span>
+                            <input
+                                type="password"
+                                id="loginPass"
+                                name="password"
+                                autocomplete="current-password"
+                                placeholder="••••••••"
+                                class="input-field w-full bg-gray-800/60 border border-gray-600 rounded-xl py-3.5 pl-12 pr-12 text-sm text-white placeholder-gray-500"
+                                required
+                            >
+                            <button type="button" id="togglePass" class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-500 hover:text-gray-300 transition-colors">
+                                <i data-lucide="eye" class="w-4 h-4" id="togglePassIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Submit -->
+                    <button
+                        type="submit"
+                        id="loginBtn"
+                        class="btn-login w-full text-white font-bold py-4 rounded-xl text-base tracking-wide flex items-center justify-center gap-2.5 mt-2"
+                    >
+                        <i data-lucide="log-in" class="w-5 h-5" id="loginBtnIcon"></i>
+                        <span id="loginBtnText">Entrar no Sistema</span>
+                    </button>
+                </form>
+
+                <!-- Footer info -->
+                <div class="mt-8 pt-6 border-t border-gray-700/50 text-center">
+                    <p class="text-xs text-gray-600">© 2026 UEM — Museu de História Natural</p>
+                    <p class="text-xs text-gray-700 mt-1 font-mono">v2.0 MPA</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help text -->
+        <p class="text-center text-xs text-gray-700 mt-5">
+            Problema de acesso? Contacte o administrador do sistema.
+        </p>
+    </div>
+
+    <!-- ===== JAVASCRIPT ===== -->
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        function resolveApiBase() {
+            const metaBase = document.querySelector('meta[name="biobank-api-base"]')?.content?.trim();
+            const isFile = window.location.protocol === 'file:';
+
+            if (!isFile && window.location.origin) {
+                return `${window.location.origin}/api`;
+            }
+
+            return metaBase || 'http://127.0.0.1:8000/api';
+        }
+
+        const API_BASE = resolveApiBase();
+
+        // Redirect if already logged in
+        if (localStorage.getItem('biobank_token')) {
+            window.location.href = 'dashboard.html';
+        }
+
+        // ── Toggle password visibility ──
+        document.getElementById('togglePass').addEventListener('click', function () {
+            const input = document.getElementById('loginPass');
+            const icon  = document.getElementById('togglePassIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        });
+
+        // ── Form submit ──
+        document.getElementById('loginForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const loginVal = document.getElementById('loginUser').value.trim();
+            const passVal  = document.getElementById('loginPass').value;
+
+            if (!loginVal || !passVal) {
+                showError('Preencha o utilizador e a senha.');
+                return;
+            }
+
+            setLoading(true);
+            hideError();
+
+            try {
+                const response = await fetch(`${API_BASE}/login`, {
+                    method:  'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body:    JSON.stringify({ login: loginVal, password: passVal }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showError(data.message || 'Credenciais inválidas. Tente novamente.');
+                    return;
+                }
+
+                // Normalizar permissions para Array JS puro (Laravel envia Collection)
+                const user = {
+                    ...data.user,
+                    permissions: Array.from(data.user.permissions || []),
+                };
+
+                // Store auth data
+                localStorage.setItem('biobank_token', data.access_token);
+                localStorage.setItem('biobank_user',  JSON.stringify(user));
+
+                // Redirect
+                window.location.href = 'dashboard.html';
+
+            } catch (err) {
+                showError('Erro de ligação ao servidor. Verifique se a API está online.');
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // ── UI helpers ──
+        function setLoading(state) {
+            const btn  = document.getElementById('loginBtn');
+            const text = document.getElementById('loginBtnText');
+            const icon = document.getElementById('loginBtnIcon');
+            btn.disabled = state;
+            if (state) {
+                text.textContent = 'A autenticar…';
+                icon.setAttribute('data-lucide', 'loader-2');
+                icon.classList.add('animate-spin');
+            } else {
+                text.textContent = 'Entrar no Sistema';
+                icon.setAttribute('data-lucide', 'log-in');
+                icon.classList.remove('animate-spin');
+            }
+            lucide.createIcons();
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('loginError');
+            document.getElementById('loginErrorMsg').textContent = msg;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function hideError() {
+            const el = document.getElementById('loginError');
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+    </script>
+</body>
+</html>

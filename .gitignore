@@ -1,0 +1,25 @@
+# ── Dependências ──────────────────────────────────────────────
+/biobanco-api/vendor/
+/biobanco-api/node_modules/
+node_modules/
+vendor/
+
+# ── Segredos / ambiente ───────────────────────────────────────
+.env
+*.env
+!.env.example
+
+# ── Laravel: runtime, symlink de storage e backups da BD ──────
+/biobanco-api/public/storage
+/biobanco-api/storage/backups/
+/biobanco-api/storage/*.key
+/biobanco-api/storage/logs/*.log
+
+# ── Base de dados MariaDB embutida (dados de runtime, não versionar) ──
+/biobanco-api/storage/dev-mariadb/
+
+# ── Lixo do sistema operativo ─────────────────────────────────
+.DS_Store
+._*
+__MACOSX/
+Thumbs.db

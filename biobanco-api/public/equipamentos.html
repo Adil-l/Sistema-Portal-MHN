@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equipamentos — Biobanco MHN</title>
+
+    <!-- ── Tema: aplicar ANTES do Tailwind para evitar flash branco/escuro ── -->
+    <script>
+        (function() {
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem: { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body { font-family:'Inter',sans-serif; }
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+        .fade-in{animation:fadeIn 0.4s cubic-bezier(0.4,0,0.2,1) both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.75rem;padding:0.625rem 0.875rem;font-size:0.875rem;width:100%;transition:border-color 0.2s,box-shadow 0.2s}
+        .field::placeholder{color:#475569}
+        input:focus,select:focus,textarea:focus{outline:none;border-color:#009739!important;box-shadow:0 0 0 2px rgba(0,151,57,0.2)}
+        .modal-overlay{background:rgba(0,0,0,0.7);backdrop-filter:blur(6px)}
+        .modal-open{display:flex!important}
+        .skeleton{background:linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:0.5rem}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+        /* Status badges */
+        .status-Operacional{background:#052e16;color:#4ade80;border:1px solid #166534}
+        .status-Manutenção{background:#422006;color:#fbbf24;border:1px solid #92400e}
+        .status-Inoperacional{background:#3b0000;color:#f87171;border:1px solid #991b1b}
+        .status-Calibração{background:#1e3a5f;color:#93c5fd;border:1px solid #1d4ed8}
+
+        /* Table row hover */
+        .equip-row{transition:background 0.15s}
+        .equip-row:hover{background:rgba(255,255,255,0.03)}
+    </style>
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body data-page="equipment" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white bg-grid">
+<div class="flex h-full">
+
+    <!-- ══ SIDEBAR — injectada pelo sidebar.js ══ -->
+    <div id="sidebar-container"></div>
+
+    <!-- ═══════════════════════════════════════ MAIN ═══════════════════════════════════════ -->
+    <div class="flex-1 flex flex-col h-full overflow-hidden">
+
+        <!-- Header -->
+        <header class="app-topbar bg-dark-card border-b border-gray-700/50 h-16 px-6 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="app-topbar-icon text-yellow-400">
+                    <i data-lucide="microscope" class="w-5 h-5 text-yellow-400"></i>
+                </div>
+                <div class="app-topbar-copy min-w-0">
+                    <p class="text-[11px] uppercase tracking-[0.24em] text-yellow-400 font-bold">Infraestrutura</p>
+                    <h2 class="font-bold text-white text-base leading-tight">Inventário de Equipamentos</h2>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- Botão protegido: só visível com equipment.manage -->
+                <button data-permission="equipment.manage"
+                        onclick="openEquipModal()"
+                        class="flex items-center gap-2 bg-uem-green/10 border border-uem-green/30 text-green-400 hover:bg-uem-green/20 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Novo Equipamento
+                </button>
+                <div class="app-topbar-user cursor-pointer" onclick="window.location='configuracoes.html'">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                        <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                    </div>
+                    <div class="w-9 h-9 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-sm"
+                         id="headerUserInitials">?</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="app-main flex-1 overflow-y-auto p-6 space-y-5 fade-in">
+
+            <div class="app-page-hero">
+                <div>
+                    <p class="text-[11px] uppercase tracking-[0.24em] text-yellow-400 font-bold">Infraestrutura</p>
+                    <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Equipamentos com estado, inventário e ficha técnica</h3>
+                    <p class="text-sm text-gray-500 mt-1 max-w-2xl">Veja rapidamente o parque laboratorial, acompanhe o estado operacional e registe novos equipamentos com informação mais organizada.</p>
+                </div>
+                <div class="app-hero-meta text-xs font-mono">
+                    <i data-lucide="clipboard-list" class="w-4 h-4 text-yellow-400"></i>
+                    <span>Inventário, estado e documentação no mesmo painel</span>
+                </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                    <div class="bg-yellow-500/10 p-2.5 rounded-xl"><i data-lucide="microscope" class="w-5 h-5 text-yellow-400"></i></div>
+                    <div><p class="text-2xl font-bold text-white" id="kpiTotal">—</p><p class="text-xs text-gray-500">Total</p></div>
+                </div>
+                <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                    <div class="bg-green-500/10 p-2.5 rounded-xl"><i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i></div>
+                    <div><p class="text-2xl font-bold text-white" id="kpiOk">—</p><p class="text-xs text-gray-500">Operacionais</p></div>
+                </div>
+                <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                    <div class="bg-yellow-500/10 p-2.5 rounded-xl"><i data-lucide="wrench" class="w-5 h-5 text-yellow-400"></i></div>
+                    <div><p class="text-2xl font-bold text-white" id="kpiMaint">—</p><p class="text-xs text-gray-500">Em Manutenção</p></div>
+                </div>
+                <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                    <div class="bg-red-500/10 p-2.5 rounded-xl"><i data-lucide="x-circle" class="w-5 h-5 text-red-400"></i></div>
+                    <div><p class="text-2xl font-bold text-white" id="kpiInop">—</p><p class="text-xs text-gray-500">Inoperacionais</p></div>
+                </div>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"></i>
+                    <input type="text" id="searchInput" placeholder="Pesquisar por nome, tipo, nº de série..."
+                           class="field pl-9" oninput="debounceSearch(this.value)">
+                </div>
+                <select id="filterStatus" onchange="currentPage=1;loadEquipment()" class="field w-48 bg-dark-bg">
+                    <option value="">Todos os status</option>
+                    <option value="Operacional">Operacional</option>
+                    <option value="Manutenção">Manutenção</option>
+                    <option value="Inoperacional">Inoperacional</option>
+                    <option value="Calibração">Calibração</option>
+                </select>
+            </div>
+
+            <!-- ─── TABLE ─── -->
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl overflow-hidden">
+                <!-- Skeleton loader -->
+                <div id="tableSkeleton" class="p-4 space-y-2">
+                    <div class="skeleton h-8 w-full rounded-xl"></div>
+                    <div class="skeleton h-10 w-full rounded-xl opacity-70"></div>
+                    <div class="skeleton h-10 w-full rounded-xl opacity-50"></div>
+                    <div class="skeleton h-10 w-full rounded-xl opacity-30"></div>
+                </div>
+
+                <!-- Real table -->
+                <div id="tableWrapper" class="hidden overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-700/50">
+                                <th class="text-left px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">#</th>
+                                <th class="text-left px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Nome</th>
+                                <th class="text-left px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Tipo</th>
+                                <th class="text-left px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Nº Património</th>
+                                <th class="text-left px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Status</th>
+                                <th class="text-left px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Ficha Técnica</th>
+                                <th class="text-right px-5 py-3.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Acções</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipList" class="divide-y divide-gray-700/30"></tbody>
+                    </table>
+
+                    <!-- Empty state -->
+                    <div id="emptyState" class="hidden py-20 flex flex-col items-center gap-3 text-gray-600">
+                        <i data-lucide="inbox" class="w-10 h-10 opacity-40"></i>
+                        <p class="text-sm">Nenhum equipamento encontrado.</p>
+                    </div>
+
+                    <!-- Error state -->
+                    <div id="errorState" class="hidden py-16 flex flex-col items-center gap-3 text-red-400">
+                        <i data-lucide="wifi-off" class="w-8 h-8 opacity-60"></i>
+                        <p class="text-sm">Erro ao carregar equipamentos.</p>
+                        <button onclick="loadEquipment()" class="text-xs px-4 py-1.5 border border-red-800/40 rounded-lg hover:bg-red-900/20 transition">Tentar novamente</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="flex items-center justify-between">
+                <button onclick="changePage(-1)" id="btnPrev"
+                        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i> Anterior
+                </button>
+                <span class="text-xs text-gray-600 font-mono" id="pageInfo">—</span>
+                <button onclick="changePage(1)" id="btnNext"
+                        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                    Próxima <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+        </main>
+    </div><!-- /main -->
+</div><!-- /flex -->
+
+<!-- ═══════════════════════════════════ MODAL: Add / Edit ═══════════════════════════════════ -->
+<div id="modalEquip" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden">
+        <div class="h-1 bg-gradient-to-r from-uem-green via-uem-yellow to-uem-red"></div>
+        <div class="p-6">
+            <div class="flex items-start justify-between gap-4 mb-5">
+                <div class="app-modal-copy">
+                    <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                        <i data-lucide="microscope" class="w-5 h-5 text-yellow-400"></i>
+                        <span id="modalTitle">Novo Equipamento</span>
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-1">Registe dados de inventário, estado actual e referência técnica do equipamento.</p>
+                </div>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="equipToast" class="hidden mb-4 p-3 rounded-xl text-sm"></div>
+
+            <form id="formEquip" novalidate class="space-y-4">
+                <input type="hidden" id="equip_id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Nome *</label>
+                        <input type="text" id="equip_name" placeholder="Ex: Termociclador PCR" class="field" required>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Tipo *</label>
+                        <select id="equip_type" class="field bg-dark-bg">
+                            <option value="PCR">PCR / Termociclador</option>
+                            <option value="Centrifuge">Centrífuga</option>
+                            <option value="Spectrophotometer">Espectrofotómetro</option>
+                            <option value="Freezer">Congelador</option>
+                            <option value="Fridge">Frigorífico</option>
+                            <option value="Óptico">Microscópio Óptico</option>
+                            <option value="Microscope">Microscópio</option>
+                            <option value="Balance">Balança</option>
+                            <option value="pH Meter">pH Metro</option>
+                            <option value="Vortex">Vortex</option>
+                            <option value="Other">Outro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Nº Património *</label>
+                        <input type="text" id="equip_patrimony_id" placeholder="MHN-2024-001" class="field font-mono" required>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Status</label>
+                        <select id="equip_status" class="field bg-dark-bg">
+                            <option value="Operacional">Operacional</option>
+                            <option value="Manutenção">Manutenção</option>
+                            <option value="Inoperacional">Inoperacional</option>
+                            <option value="Calibração">Calibração</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Link Ficha Técnica</label>
+                        <input type="url" id="equip_tech_doc_link" placeholder="https://..." class="field">
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModal()"
+                            class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            class="flex-1 bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i><span id="equipSaveTxt">Guardar</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════ MODAL: Delete confirm ═══════════════════════════════════ -->
+<div id="modalDelete" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl p-7 max-w-sm w-full shadow-2xl">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="bg-red-500/10 p-2.5 rounded-xl"><i data-lucide="trash-2" class="w-5 h-5 text-red-400"></i></div>
+            <h3 class="font-bold text-white text-base">Confirmar Eliminação</h3>
+        </div>
+        <p class="text-sm text-gray-400 mb-6">
+            Tem a certeza que deseja remover o equipamento <strong class="text-white" id="deleteName">—</strong>?<br>
+            <span class="text-xs text-gray-600 mt-1 block">Esta acção é reversível pelo administrador.</span>
+        </p>
+        <div class="flex gap-3">
+            <button onclick="closeModal()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+            <button onclick="confirmDelete()" class="flex-1 bg-red-700 hover:bg-red-600 text-white py-3 rounded-xl text-sm font-bold transition">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════ MODAL: Logout confirm ═══════════════════════════════════ -->
+<!-- Necessário porque sidebar.js chama openModal('modalLogout') -->
+<div id="modalLogout" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl p-7 max-w-sm w-full shadow-2xl">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="bg-red-500/10 p-2.5 rounded-xl"><i data-lucide="log-out" class="w-5 h-5 text-red-400"></i></div>
+            <h3 class="font-bold text-white text-base">Terminar Sessão</h3>
+        </div>
+        <p class="text-sm text-gray-400 mb-6">Tem a certeza que deseja sair do Biobanco MHN?</p>
+        <div class="flex gap-3">
+            <button onclick="closeModal()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+            <button onclick="auth.logout()" class="flex-1 bg-red-700 hover:bg-red-600 text-white py-3 rounded-xl text-sm font-bold transition">Sair</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════ SCRIPTS ═══════════════════════════════════ -->
+<!-- auth.js ANTES de sidebar.js (obrigatório) -->
+<!-- ═══════════════════════════════════ GLOBAL TOAST ═══════════════════════════════════ -->
+<div id="globalToastContainer" class="fixed top-5 right-5 z-[9999] flex flex-col gap-2 pointer-events-none" style="min-width:280px;max-width:360px"></div>
+
+<script src="auth.js?v=api-origin-20260520"></script>
+<script src="sidebar.js?v=api-origin-20260520"></script>
+<script>
+/* ════════════════════════════════════════
+   STATE
+════════════════════════════════════════ */
+let currentPage  = 1;
+let totalPages   = 1;
+let deleteTarget = null;
+let searchTimer  = null;
+
+/* ════════════════════════════════════════
+   MODAIS — função genérica (sidebar.js
+   chama openModal('modalLogout'))
+════════════════════════════════════════ */
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.classList.add('modal-open');
+    lucide.createIcons();
+}
+
+function closeModal() {
+    document.querySelectorAll('[id^="modal"]').forEach(m => {
+        m.classList.add('hidden');
+        m.classList.remove('modal-open');
+    });
+}
+
+// Fechar ao clicar fora
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[id^="modal"]').forEach(m =>
+        m.addEventListener('click', e => { if (e.target === m) closeModal(); })
+    );
+});
+
+/* ── Abrir modal de criar equipamento ── */
+function openEquipModal() {
+    document.getElementById('equip_id').value = '';
+    document.getElementById('formEquip').reset();
+    document.getElementById('modalTitle').textContent    = 'Novo Equipamento';
+    document.getElementById('equipSaveTxt').textContent  = 'Guardar';
+    document.getElementById('equipToast').classList.add('hidden');
+    openModal('modalEquip');
+}
+
+/* ── Abrir modal de editar equipamento ── */
+function editEquip(e) {
+    document.getElementById('equip_id').value              = e.id;
+    document.getElementById('equip_name').value            = e.name;
+    document.getElementById('equip_type').value            = e.type;
+    document.getElementById('equip_patrimony_id').value    = e.patrimony_id;
+    document.getElementById('equip_status').value          = e.status;
+    document.getElementById('equip_tech_doc_link').value   = e.tech_doc_link || '';
+    document.getElementById('modalTitle').textContent      = 'Editar Equipamento';
+    document.getElementById('equipSaveTxt').textContent    = 'Actualizar';
+    document.getElementById('equipToast').classList.add('hidden');
+    openModal('modalEquip');
+}
+
+/* ── Confirmar eliminação ── */
+function askDelete(id, name) {
+    deleteTarget = id;
+    document.getElementById('deleteName').textContent = name;
+    openModal('modalDelete');
+}
+
+function hydrateHeaderUser() {
+    const user = (typeof auth !== 'undefined' && auth.getUser)
+        ? auth.getUser()
+        : JSON.parse(localStorage.getItem('biobank_user') || 'null');
+    if (!user) return;
+    const initials = (user.name || user.username || 'U')
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(part => part[0]?.toUpperCase() || '')
+        .join('') || 'U';
+    const avatar = document.getElementById('headerUserInitials');
+    if (avatar) avatar.textContent = initials;
+}
+
+async function confirmDelete() {
+    if (!deleteTarget) return;
+    try {
+        const res = await api.delete(`/equipment/${deleteTarget}`);
+        if (res && !res.ok) {
+            const d = await res.json();
+            closeModal();
+            showPageToast('error', d.message || 'Erro ao eliminar o equipamento.');
+            deleteTarget = null;
+            return;
+        }
+    } catch {
+        closeModal();
+        showPageToast('error', 'Erro de ligação ao servidor.');
+        deleteTarget = null;
+        return;
+    }
+    deleteTarget = null;
+    closeModal();
+    showPageToast('success', 'Equipamento eliminado com sucesso.');
+    loadEquipment();
+}
+
+/* ════════════════════════════════════════
+   TOAST — dentro do modal (erros de validação)
+════════════════════════════════════════ */
+function showToast(elId, type, msg) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.className = `mb-4 p-3 rounded-xl text-sm ${
+        type === 'success'
+            ? 'bg-green-950/60 border border-green-800/50 text-green-400'
+            : 'bg-red-950/60 border border-red-800/50 text-red-400'
+    }`;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    if (type === 'success') setTimeout(() => el.classList.add('hidden'), 5000);
+}
+
+/* ════════════════════════════════════════
+   TOAST GLOBAL — aparece na página após
+   fechar o modal (sucesso / erro CRUD)
+════════════════════════════════════════ */
+function showPageToast(type, msg) {
+    if (window.showAppToast) { window.showAppToast(type, msg); return; }
+
+    const container = document.getElementById('globalToastContainer');
+    if (!container) return;
+
+    const icons = {
+        success: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        error:   `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+        warning: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+    };
+    const styles = {
+        success: 'bg-green-950/90 border-green-700/60 text-green-300',
+        error:   'bg-red-950/90 border-red-700/60 text-red-300',
+        warning: 'bg-yellow-950/90 border-yellow-700/60 text-yellow-300'
+    };
+
+    const toast = document.createElement('div');
+    toast.className = `pointer-events-auto flex items-start gap-2.5 border rounded-xl px-4 py-3 text-sm shadow-xl
+        transition-all duration-300 translate-x-0 opacity-100 ${styles[type] || styles.error}`;
+    toast.style.cssText = 'backdrop-filter:blur(8px); transform:translateX(100%); opacity:0;';
+    toast.innerHTML = `${icons[type] || icons.error}<span class="flex-1 leading-snug">${msg}</span>
+        <button onclick="this.parentElement.remove()" class="ml-1 opacity-50 hover:opacity-100 transition shrink-0 -mr-1 -mt-0.5 text-lg leading-none">&times;</button>`;
+
+    container.appendChild(toast);
+
+    // Animate in
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            toast.style.transition = 'transform 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.35s ease';
+            toast.style.transform  = 'translateX(0)';
+            toast.style.opacity    = '1';
+        });
+    });
+
+    // Auto-remove
+    const duration = type === 'success' ? 4000 : 6000;
+    setTimeout(() => {
+        toast.style.transform = 'translateX(110%)';
+        toast.style.opacity   = '0';
+        setTimeout(() => toast.remove(), 350);
+    }, duration);
+}
+
+/* ════════════════════════════════════════
+   PAGINAÇÃO / PESQUISA
+════════════════════════════════════════ */
+function debounceSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { currentPage = 1; loadEquipment(); }, 400);
+}
+
+function changePage(d) {
+    const next = currentPage + d;
+    if (next < 1 || next > totalPages) return;
+    currentPage = next;
+    loadEquipment();
+}
+
+/* ════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════ */
+const EQUIP_ICONS = {
+    PCR: 'thermometer', Centrifuge: 'rotate-cw', Spectrophotometer: 'eye',
+    Freezer: 'snowflake', Fridge: 'refrigerator', Microscope: 'microscope',
+    'Óptico': 'microscope', Balance: 'scale', 'pH Meter': 'flask-conical',
+    Vortex: 'loader', Other: 'wrench'
+};
+
+function statusBadge(status) {
+    const cls = `status-${status.replace(/ /g, '')}`;
+    return `<span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${cls}">${status}</span>`;
+}
+
+/* ── Botões de acção (protegidos por permissão) ── */
+function renderActions(e) {
+    if (!hasPermission('equipment.manage')) return '<td class="px-5 py-3.5"></td>';
+    return `
+        <td class="px-5 py-3.5">
+            <div class="flex items-center justify-end gap-1">
+                <button onclick="editEquip(${JSON.stringify(e).replace(/"/g,'&quot;')})"
+                        class="p-1.5 text-gray-500 hover:text-yellow-400 hover:bg-yellow-900/20 rounded-lg transition"
+                        title="Editar">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="askDelete(${e.id}, '${e.name.replace(/'/g, "\\'")}')"
+                        class="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition"
+                        title="Eliminar">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </td>`;
+}
+
+/* ════════════════════════════════════════
+   CARREGAR EQUIPAMENTOS
+════════════════════════════════════════ */
+async function loadEquipment() {
+    const search = document.getElementById('searchInput').value.trim();
+    const status = document.getElementById('filterStatus').value;
+
+    document.getElementById('tableSkeleton').classList.remove('hidden');
+    document.getElementById('tableWrapper').classList.add('hidden');
+
+    const params = new URLSearchParams({ page: currentPage, per_page: 15 });
+    if (search) params.set('search', search);
+    if (status) params.set('status', status);
+
+    try {
+        const res  = await api.get(`/equipment?${params}`);
+        const data = await res.json();
+
+        const rows     = data.data || data;
+        const total    = data.total ?? rows.length;
+        const lastPage = data.last_page || 1;
+
+        totalPages  = lastPage;
+        currentPage = Math.min(currentPage, totalPages);
+
+        // Paginação
+        document.getElementById('pageInfo').textContent    = `Pág. ${currentPage} / ${totalPages}`;
+        document.getElementById('btnPrev').disabled        = currentPage <= 1;
+        document.getElementById('btnNext').disabled        = currentPage >= totalPages;
+
+        // KPIs
+        document.getElementById('kpiTotal').textContent  = total;
+        document.getElementById('kpiOk').textContent     = rows.filter(r => r.status === 'Operacional').length;
+        document.getElementById('kpiMaint').textContent  = rows.filter(r => r.status === 'Manutenção').length;
+        document.getElementById('kpiInop').textContent   = rows.filter(r => r.status === 'Inoperacional').length;
+
+        // Tabela
+        const tbody = document.getElementById('equipList');
+        if (rows.length === 0) {
+            tbody.innerHTML = '';
+            document.getElementById('emptyState').classList.remove('hidden');
+            document.getElementById('errorState').classList.add('hidden');
+        } else {
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('errorState').classList.add('hidden');
+            const startIndex = (currentPage - 1) * 15;
+            tbody.innerHTML = rows.map((e, i) => `
+                <tr class="equip-row">
+                    <td class="px-5 py-3.5 text-xs text-gray-600 font-mono">${startIndex + i + 1}</td>
+                    <td class="px-5 py-3.5">
+                        <div class="flex items-center gap-2.5">
+                            <div class="bg-yellow-500/10 p-1.5 rounded-lg shrink-0">
+                                <i data-lucide="${EQUIP_ICONS[e.type] || 'wrench'}" class="w-3.5 h-3.5 text-yellow-400"></i>
+                            </div>
+                            <span class="font-medium text-gray-200 text-sm">${e.name}</span>
+                        </div>
+                    </td>
+                    <td class="px-5 py-3.5 text-xs text-gray-400">${e.type}</td>
+                    <td class="px-5 py-3.5 text-xs font-mono text-gray-400">${e.patrimony_id}</td>
+                    <td class="px-5 py-3.5">${statusBadge(e.status)}</td>
+                    <td class="px-5 py-3.5">
+                        ${e.tech_doc_link
+                            ? `<a href="${e.tech_doc_link}" target="_blank"
+                                  class="text-xs text-blue-400 hover:text-blue-300 hover:underline flex items-center gap-1 transition w-fit">
+                                   <i data-lucide="external-link" class="w-3 h-3"></i> Abrir
+                               </a>`
+                            : '<span class="text-xs text-gray-600">—</span>'
+                        }
+                    </td>
+                    ${renderActions(e)}
+                </tr>
+            `).join('');
+        }
+
+        document.getElementById('tableSkeleton').classList.add('hidden');
+        document.getElementById('tableWrapper').classList.remove('hidden');
+        lucide.createIcons();
+
+    } catch (err) {
+        console.error(err);
+        document.getElementById('tableSkeleton').classList.add('hidden');
+        document.getElementById('tableWrapper').classList.remove('hidden');
+        document.getElementById('emptyState').classList.add('hidden');
+        document.getElementById('errorState').classList.remove('hidden');
+        document.getElementById('equipList').innerHTML = '';
+    }
+}
+
+/* ════════════════════════════════════════
+   FORM: CRIAR / EDITAR
+════════════════════════════════════════ */
+document.getElementById('formEquip').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('equip_id').value;
+    const payload = {
+        name:          document.getElementById('equip_name').value.trim(),
+        type:          document.getElementById('equip_type').value,
+        patrimony_id:  document.getElementById('equip_patrimony_id').value.trim(),
+        status:        document.getElementById('equip_status').value,
+        tech_doc_link: document.getElementById('equip_tech_doc_link').value.trim() || null
+    };
+
+    if (!payload.name || !payload.patrimony_id) {
+        showToast('equipToast', 'error', 'Preencha os campos obrigatórios (Nome e Nº Património).');
+        return;
+    }
+
+    const btn  = document.getElementById('equipSaveTxt');
+    const orig = btn.textContent;
+    btn.textContent = 'A guardar…';
+
+    try {
+        const res = id
+            ? await api.put(`/equipment/${id}`, payload)
+            : await api.post('/equipment', payload);
+
+        const d = await res.json();
+        if (!res.ok) {
+            const firstError = d.errors
+                ? Object.values(d.errors)[0][0]
+                : (d.message || 'Erro ao guardar.');
+            showToast('equipToast', 'error', firstError);
+            return;
+        }
+        const isEdit = !!id;
+        closeModal();
+        showPageToast('success', isEdit ? 'Equipamento actualizado com sucesso.' : 'Equipamento criado com sucesso.');
+        loadEquipment();
+    } catch {
+        showToast('equipToast', 'error', 'Erro de ligação ao servidor.');
+    } finally {
+        btn.textContent = orig;
+    }
+});
+
+/* ════════════════════════════════════════
+   BOOT
+════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+    hydrateHeaderUser();
+    loadEquipment();
+});
+</script>
+</body>
+</html>

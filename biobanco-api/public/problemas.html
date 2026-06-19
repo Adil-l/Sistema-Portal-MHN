@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Problemas Técnicos — Biobanco MHN</title>
+    <script>
+        (function(){
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <link rel="stylesheet" href="theme.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem: { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        };
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body{font-family:'Inter',sans-serif}
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.95rem;padding:0.85rem 0.95rem;font-size:0.925rem;width:100%;transition:all .2s}
+        .field::placeholder{color:#64748b}
+        .field:focus{outline:none;border-color:#fb923c;box-shadow:0 0 0 3px rgba(251,146,60,.15)}
+        .panel{background:#1e293b;border:1px solid rgba(71,85,105,.5);border-radius:1.3rem}
+        .fade-in{animation:fadeIn .35s ease both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:999px}
+        html:not(.dark) .field{background:#fff;border-color:#dbe3ee;color:#0f172a}
+        html:not(.dark) .panel{background:#fff;border-color:#dbe3ee}
+    </style>
+</head>
+<body data-page="problems" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-orange-400 selection:text-slate-900 bg-grid">
+<div class="flex h-full">
+    <div id="sidebar-container"></div>
+
+    <div class="flex-1 flex flex-col h-full overflow-hidden">
+        <header class="bg-dark-card app-topbar border-b border-gray-700/50 px-6 h-16 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="app-topbar-icon text-orange-300">
+                    <i data-lucide="siren" class="w-5 h-5"></i>
+                </div>
+                <div class="app-topbar-copy min-w-0">
+                    <p class="text-[11px] uppercase tracking-[0.24em] text-orange-300 font-bold">Suporte Técnico</p>
+                    <h2 class="font-bold text-white text-base leading-tight">Problemas Técnicos</h2>
+                </div>
+            </div>
+            <div class="app-topbar-user cursor-pointer" onclick="window.location='configuracoes.html'">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                    <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                </div>
+                <div class="w-9 h-9 bg-orange-500 rounded-full flex items-center justify-center text-white font-bold text-sm" id="headerUserInitials">?</div>
+            </div>
+        </header>
+
+        <div id="accessDenied" class="hidden flex-1 flex-col items-center justify-center gap-5 p-8">
+            <div class="bg-red-500/10 border border-red-500/20 p-5 rounded-2xl">
+                <i data-lucide="shield-x" class="w-12 h-12 text-red-400 mx-auto"></i>
+            </div>
+            <div class="text-center">
+                <h3 class="font-bold text-white text-xl mb-2">Acesso Negado</h3>
+                <p class="text-gray-500 text-sm max-w-sm">Não tem permissão para visualizar os problemas técnicos.</p>
+            </div>
+            <a href="dashboard.html" class="flex items-center gap-2 bg-uem-green hover:bg-green-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar ao Dashboard
+            </a>
+        </div>
+
+        <main id="mainContent" class="app-main hidden flex-1 overflow-y-auto p-6 space-y-6 fade-in">
+            <div class="app-page-hero">
+                <div>
+                    <p class="text-[11px] uppercase tracking-[0.24em] text-orange-300 font-bold">Suporte Técnico</p>
+                    <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Problemas do sistema e do equipamento</h3>
+                    <p class="text-sm text-gray-500 mt-1 max-w-2xl">Registe ocorrências com contexto suficiente para a equipa reagir mais rápido e mantenha visível o que ainda precisa de resolução.</p>
+                </div>
+                <div class="app-hero-meta text-xs font-mono">
+                    <i data-lucide="siren" class="w-4 h-4 text-orange-300"></i>
+                    <span>Alertas, estado e histórico no mesmo ecrã</span>
+                </div>
+            </div>
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="problemStats">
+                <div class="panel p-5"><div class="animate-pulse h-16 bg-gray-800/40 rounded-xl"></div></div>
+                <div class="panel p-5"><div class="animate-pulse h-16 bg-gray-800/40 rounded-xl"></div></div>
+                <div class="panel p-5"><div class="animate-pulse h-16 bg-gray-800/40 rounded-xl"></div></div>
+            </section>
+
+            <section class="space-y-6">
+                <div id="problemFormCard" class="panel app-panel-full p-5 space-y-5">
+                    <div>
+                        <div class="flex items-center gap-2 text-orange-300 mb-2">
+                            <i data-lucide="siren" class="w-4 h-4"></i>
+                            <span class="font-bold text-sm">Reportar Problema</span>
+                        </div>
+                        <p class="text-sm text-gray-500 leading-relaxed">Use este formulário quando houver falha de equipamento, desvio de temperatura, erro do sistema ou qualquer ocorrência técnica relevante.</p>
+                    </div>
+
+                    <div>
+                        <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold mb-2">Sugestões rápidas</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="applyProblemType('Temperatura')" class="app-quick-chip px-3 py-2 rounded-xl bg-orange-500/10 border border-orange-500/20 text-orange-200 text-xs font-semibold">Temperatura</button>
+                            <button type="button" onclick="applyProblemType('Equipamento')" class="app-quick-chip px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-200 text-xs font-semibold">Equipamento</button>
+                            <button type="button" onclick="applyProblemType('Sistema')" class="app-quick-chip px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-200 text-xs font-semibold">Sistema</button>
+                            <button type="button" onclick="applyProblemType('Outro')" class="app-quick-chip px-3 py-2 rounded-xl bg-gray-500/10 border border-gray-500/20 text-gray-200 text-xs font-semibold">Outro</button>
+                        </div>
+                    </div>
+
+                    <form id="problemForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Tipo do problema</label>
+                            <input id="problemType" type="text" class="field" placeholder="Ex.: Temperatura, Equipamento, Sistema">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Descrição *</label>
+                            <textarea id="problemDescription" rows="6" class="field resize-none" placeholder="Descreva o que aconteceu, onde aconteceu e o impacto observado." required></textarea>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-xs text-gray-500 leading-relaxed">A notificação ficará nas estatísticas gerais enquanto estiver em aberto.</p>
+                            <button id="problemSubmitBtn" type="submit" class="app-btn-primary inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-slate-950 px-4 py-3 rounded-xl text-sm font-bold transition">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                                <span id="problemSubmitText">Submeter</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel p-5 space-y-5">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 text-white">
+                                <i data-lucide="activity" class="w-4 h-4 text-orange-300"></i>
+                                <span class="font-bold text-sm">Ocorrências Registadas</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Filtre e acompanhe o estado das ocorrências em tempo real.</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <select id="statusFilter" class="field text-sm w-40">
+                                <option value="">Todos os estados</option>
+                                <option value="open">Em aberto</option>
+                                <option value="resolved">Resolvido</option>
+                            </select>
+                            <input id="typeFilter" type="text" class="field text-sm w-44" placeholder="Filtrar por tipo">
+                            <button onclick="loadProblems()" class="app-btn-secondary px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition">Actualizar</button>
+                        </div>
+                    </div>
+
+                    <div id="problemsList" class="space-y-3">
+                        <div class="animate-pulse h-28 rounded-2xl bg-gray-800/40"></div>
+                        <div class="animate-pulse h-28 rounded-2xl bg-gray-800/30"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<script src="auth.js?v=api-origin-20260520"></script>
+<script src="sidebar.js?v=api-origin-20260520"></script>
+<script>
+const BASE = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : `${window.location.origin}/api`;
+const token = () => localStorage.getItem('biobank_token') || '';
+const http = {
+    get: url => fetch(BASE + url, { headers:{ Authorization:'Bearer ' + token(), Accept:'application/json' } }),
+    post: (url, body) => fetch(BASE + url, {
+        method: 'POST',
+        headers:{ Authorization:'Bearer ' + token(), Accept:'application/json', 'Content-Type':'application/json' },
+        body: JSON.stringify(body)
+    }),
+    patch: (url, body) => fetch(BASE + url, {
+        method: 'PATCH',
+        headers:{ Authorization:'Bearer ' + token(), Accept:'application/json', 'Content-Type':'application/json' },
+        body: JSON.stringify(body)
+    })
+};
+const call = (typeof api !== 'undefined') ? api : http;
+let allProblems = [];
+
+function doLogout() { if (typeof auth !== 'undefined') auth.logout(); }
+
+function hasProblemsView() {
+    return typeof hasPermission !== 'undefined' ? hasPermission('problems.view') : true;
+}
+
+function canCreateProblems() {
+    return typeof hasPermission !== 'undefined' ? hasPermission('problems.create') : true;
+}
+
+function canManageProblems() {
+    return typeof hasPermission !== 'undefined' ? hasPermission('problems.manage') : false;
+}
+
+function applyProblemType(value) {
+    document.getElementById('problemType').value = value;
+}
+
+function checkAccessAndBoot() {
+    const canView = hasProblemsView();
+    const main = document.getElementById('mainContent');
+    const denied = document.getElementById('accessDenied');
+
+    if (!canView) {
+        main.classList.add('hidden');
+        denied.classList.remove('hidden');
+        denied.classList.add('flex');
+        lucide.createIcons();
+        return;
+    }
+
+    denied.classList.add('hidden');
+    denied.classList.remove('flex');
+    main.classList.remove('hidden');
+    document.getElementById('problemFormCard').classList.toggle('hidden', !canCreateProblems());
+    loadProblems();
+}
+
+async function loadProblems() {
+    const list = document.getElementById('problemsList');
+    list.innerHTML = '<div class="animate-pulse h-24 rounded-2xl bg-gray-800/40"></div><div class="animate-pulse h-24 rounded-2xl bg-gray-800/30"></div>';
+
+    try {
+        const res = await call.get('/problems');
+        if (!res.ok) throw new Error('Falha ao carregar problemas');
+        allProblems = await res.json();
+        renderProblemStats(allProblems);
+        renderProblems();
+    } catch (error) {
+        list.innerHTML = '<div class="panel app-empty-state p-5 text-center text-sm text-gray-500">Não foi possível carregar os problemas técnicos.</div>';
+        if (window.showAppToast) window.showAppToast('error', 'Não foi possível carregar os problemas técnicos.');
+    }
+}
+
+function getFilteredProblems() {
+    const status = document.getElementById('statusFilter').value;
+    const typeText = document.getElementById('typeFilter').value.trim().toLowerCase();
+
+    return allProblems.filter(problem => {
+        const okStatus = !status || problem.status === status;
+        const okType = !typeText || String(problem.type || '').toLowerCase().includes(typeText) || String(problem.description || '').toLowerCase().includes(typeText);
+        return okStatus && okType;
+    });
+}
+
+function renderProblemStats(rows) {
+    const open = rows.filter(item => item.status === 'open').length;
+    const resolved = rows.filter(item => item.status === 'resolved').length;
+    const last = rows[0];
+
+    document.getElementById('problemStats').innerHTML = `
+        <div class="panel app-kpi-card p-5">
+            <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Ocorrências em aberto</p>
+            <div class="mt-3 flex items-end justify-between">
+                <p class="text-3xl font-extrabold text-orange-300">${open}</p>
+                <i data-lucide="siren" class="w-5 h-5 text-orange-300"></i>
+            </div>
+        </div>
+        <div class="panel app-kpi-card p-5">
+            <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Ocorrências resolvidas</p>
+            <div class="mt-3 flex items-end justify-between">
+                <p class="text-3xl font-extrabold text-green-300">${resolved}</p>
+                <i data-lucide="check-check" class="w-5 h-5 text-green-300"></i>
+            </div>
+        </div>
+        <div class="panel app-kpi-card p-5">
+            <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Último reporte</p>
+            <p class="text-sm text-white font-semibold mt-3 leading-relaxed">${last ? escapeHtml(last.type || 'Ocorrência técnica') : 'Sem registos'}</p>
+            <p class="text-xs text-gray-500 mt-1">${last ? formatDate(last.created_at) : 'Ainda não existe histórico.'}</p>
+        </div>
+    `;
+    lucide.createIcons();
+}
+
+function renderProblems() {
+    const rows = getFilteredProblems();
+    const list = document.getElementById('problemsList');
+
+    if (!rows.length) {
+        list.innerHTML = '<div class="panel app-empty-state p-6 text-center text-sm text-gray-500">Nenhuma ocorrência encontrada com os filtros actuais.</div>';
+        return;
+    }
+
+    list.innerHTML = rows.map(problem => {
+        const isOpen = problem.status === 'open';
+        const statusLabel = isOpen ? 'Em aberto' : 'Resolvido';
+        const statusCls = isOpen
+            ? 'bg-red-500/10 border-red-500/20 text-red-300'
+            : 'bg-green-500/10 border-green-500/20 text-green-300';
+
+        return `
+            <article class="app-record-card rounded-2xl border border-gray-700/40 bg-gray-800/20 p-4">
+                <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusCls}">${statusLabel}</span>
+                            <span class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold">${escapeHtml(problem.type || 'Problema técnico')}</span>
+                        </div>
+                        <p class="text-sm text-white leading-relaxed mt-3">${escapeHtml(problem.description)}</p>
+                        <div class="flex flex-wrap gap-x-5 gap-y-2 mt-4 text-xs text-gray-500">
+                            <span><strong class="text-gray-300">Reportado por:</strong> ${escapeHtml(problem.reporter?.name || '—')}</span>
+                            <span><strong class="text-gray-300">Data:</strong> ${formatDate(problem.created_at)}</span>
+                            ${problem.resolved_at ? `<span><strong class="text-gray-300">Resolvido:</strong> ${formatDate(problem.resolved_at)}</span>` : ''}
+                        </div>
+                    </div>
+                    ${canManageProblems() ? `
+                        <div class="flex lg:flex-col gap-2 shrink-0">
+                            ${isOpen ? `
+                                <button onclick="updateProblemStatus(${problem.id}, 'resolved')" class="px-4 py-2 rounded-xl bg-green-500/15 border border-green-500/25 text-green-300 text-sm font-semibold transition hover:bg-green-500/25">Marcar resolvido</button>
+                            ` : `
+                                <button onclick="updateProblemStatus(${problem.id}, 'open')" class="px-4 py-2 rounded-xl bg-orange-500/15 border border-orange-500/25 text-orange-200 text-sm font-semibold transition hover:bg-orange-500/25">Reabrir</button>
+                            `}
+                        </div>
+                    ` : ''}
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+async function updateProblemStatus(id, status) {
+    try {
+        const res = await call.patch(`/problems/${id}/status`, { status });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Falha ao actualizar problema');
+        if (window.showAppToast) window.showAppToast('success', data.message || 'Estado actualizado com sucesso.');
+        await loadProblems();
+    } catch (error) {
+        if (window.showAppToast) window.showAppToast('error', error.message || 'Não foi possível actualizar o estado do problema.');
+    }
+}
+
+document.getElementById('problemForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    const description = document.getElementById('problemDescription').value.trim();
+    const type = document.getElementById('problemType').value.trim();
+    const btn = document.getElementById('problemSubmitBtn');
+    const txt = document.getElementById('problemSubmitText');
+
+    if (!description) {
+        if (window.showAppToast) window.showAppToast('error', 'Descreva o problema antes de submeter.');
+        return;
+    }
+
+    btn.disabled = true;
+    txt.textContent = 'A submeter...';
+
+    try {
+        const res = await call.post('/problems', {
+            type: type || null,
+            description,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Falha ao registar problema');
+
+        document.getElementById('problemForm').reset();
+        if (window.showAppToast) window.showAppToast('success', data.message || 'Problema registado com sucesso!');
+        await loadProblems();
+    } catch (error) {
+        if (window.showAppToast) window.showAppToast('error', error.message || 'Não foi possível registar o problema.');
+    } finally {
+        btn.disabled = false;
+        txt.textContent = 'Submeter';
+    }
+});
+
+document.getElementById('statusFilter').addEventListener('change', renderProblems);
+document.getElementById('typeFilter').addEventListener('input', renderProblems);
+
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+    const user = typeof auth !== 'undefined' ? auth.getUser() : null;
+    const initials = user?.name ? user.name.split(' ').slice(0, 2).map(part => part[0]).join('').toUpperCase() : '?';
+    document.getElementById('headerUserInitials').textContent = initials;
+    setTimeout(checkAccessAndBoot, 0);
+});
+
+function formatDate(value) {
+    if (!value) return '—';
+    return new Date(value).toLocaleString('pt-PT', { dateStyle:'medium', timeStyle:'short' });
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+</script>
+</body>
+</html>

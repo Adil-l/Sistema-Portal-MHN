@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatórios — Biobanco MHN</title>
+
+    <!-- Anti-flash: aplicar tema ANTES do Tailwind -->
+    <script>
+        (function(){
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>tailwind.config={darkMode:'class',theme:{extend:{colors:{uem:{green:'#009739',yellow:'#FFD100',red:'#E4002B',blue:'#005A87'},dark:{bg:'#0f172a',card:'#1e293b',text:'#f1f5f9',muted:'#94a3b8'}},fontFamily:{sans:['Inter','sans-serif'],mono:['Roboto Mono','monospace']}}}}</script>
+    <link rel="stylesheet" href="theme.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body{font-family:'Inter',sans-serif;}
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+        .fade-in{animation:fadeIn 0.4s cubic-bezier(0.4,0,0.2,1) both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .nav-item.active{background:rgba(0,151,57,0.12);color:#4ade80;border-right:3px solid #4ade80;font-weight:600}
+        .nav-item:not(.active):hover{background:rgba(255,255,255,0.05)}
+        .stripe{height:3px;background:linear-gradient(90deg,#009739 33%,#FFD100 33% 66%,#E4002B 66%)}
+        input:focus,select:focus{outline:none;border-color:#009739!important;box-shadow:0 0 0 2px rgba(0,151,57,0.2)}
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.75rem;padding:0.75rem 0.875rem;font-size:0.875rem;width:100%;transition:border-color 0.2s}
+        .field::placeholder{color:#475569}
+        .export-card{transition:all 0.2s}.export-card:hover{border-color:#475569;transform:translateY(-1px)}
+        .skeleton{background:linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:0.5rem}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+        tbody tr:hover{background:rgba(255,255,255,0.03)}
+        .audit-summary-card{background:rgba(15,23,42,0.55);border:1px solid rgba(71,85,105,0.4);border-radius:1rem;padding:0.9rem 1rem}
+        /* Light mode — page-specific overrides (globals handled by sidebar.js) */
+        html:not(.dark) .field{background:#f8fafc;border-color:#e2e8f0;color:#1e293b}
+        html:not(.dark) select.field{background:#f8fafc!important}
+        html:not(.dark) .skeleton{background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%}
+        html:not(.dark) tbody tr:hover{background:rgba(0,0,0,0.02)}
+        html:not(.dark) .audit-summary-card{background:#f8fafc;border-color:#e2e8f0}
+        #auditPrintMeta{display:none}
+        @page{size:A4;margin:16mm}
+        @media print{
+            html,body{height:auto!important;min-height:0!important;overflow:visible!important}
+            body{background:#fff!important;color:#111827!important}
+            #sidebar-container,header,#accessDenied,#exportSection,#globalToast,#app-toast-host,#page-loader-overlay,.app-page-hero,#auditToolbar{display:none!important}
+            .flex,.flex-1,.flex-col,.h-full,.h-screen,.overflow-hidden,.overflow-y-auto,.overflow-x-auto{height:auto!important;max-height:none!important;overflow:visible!important}
+            .border-gray-700\/50,.border-gray-700\/40,.border-gray-700\/30{border-color:#d1d5db!important}
+            .bg-dark-card,.bg-dark-bg,.field,.audit-summary-card{background:#fff!important;color:#111827!important;box-shadow:none!important}
+            .text-white,.text-gray-300,.text-gray-400,.text-gray-500,.text-gray-600,.text-orange-400,.text-orange-300,.text-red-400,.text-yellow-400,.text-green-400,.text-blue-400{color:#111827!important}
+            #mainContent{display:block!important;overflow:visible!important;padding:0!important}
+            #auditPrintMeta{display:block!important}
+            #auditPanel{border:none!important;box-shadow:none!important}
+            #auditPanel,#auditPanel *{overflow:visible!important}
+            #auditTableWrap{overflow:visible!important}
+            #auditPanel .audit-summary-card{background:#f8fafc!important;border:1px solid #d1d5db!important;border-radius:14px!important;padding:0.85rem 1rem!important}
+            #auditPrintMeta{padding:0 0 1rem 0!important;border-bottom:2px solid #e5e7eb!important;margin-bottom:1rem!important}
+            #auditPrintSubtitle{color:#4b5563!important}
+            button{display:none!important}
+            table{font-size:12px;border-collapse:collapse;width:100%}
+            thead{display:table-header-group}
+            thead th{background:#f3f4f6!important;color:#111827!important;border-bottom:1px solid #d1d5db!important}
+            tbody td{border-bottom:1px solid #e5e7eb!important}
+            tr{page-break-inside:avoid}
+            tbody tr:hover{background:transparent!important}
+            .truncate{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important}
+        }
+    </style>
+</head>
+
+<body data-page="reports" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white bg-grid">
+<div class="flex h-full">
+
+<!-- SIDEBAR — injectada pelo sidebar.js -->
+<div id="sidebar-container"></div>
+
+<!-- MAIN -->
+<div class="flex-1 flex flex-col h-full overflow-hidden">
+
+    <!-- HEADER -->
+    <header class="bg-dark-card app-topbar border-b border-gray-700/50 h-16 px-6 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="app-topbar-icon text-orange-300">
+                <i data-lucide="file-bar-chart" class="w-5 h-5"></i>
+            </div>
+            <div class="app-topbar-copy min-w-0">
+                <p class="text-[11px] uppercase tracking-[0.24em] text-orange-300 font-bold">Auditoria</p>
+                <h2 class="font-bold text-white text-base leading-tight">Relatórios & Exportação</h2>
+            </div>
+        </div>
+        <div class="app-topbar-user cursor-pointer"
+             onclick="window.location='configuracoes.html'">
+            <div class="text-right hidden sm:block">
+                <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+            </div>
+            <div class="w-9 h-9 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-sm"
+             id="headerUserInitials">?</div>
+        </div>
+    </header>
+
+    <!-- ══ ECRÃ ACESSO NEGADO (sem reports.view) ══ -->
+    <div id="accessDenied" class="hidden flex-1 flex-col items-center justify-center gap-5 p-8">
+        <div class="bg-red-500/10 border border-red-500/20 p-5 rounded-2xl">
+            <i data-lucide="shield-x" class="w-12 h-12 text-red-400 mx-auto"></i>
+        </div>
+        <div class="text-center">
+            <h3 class="font-bold text-white text-xl mb-2">Acesso Negado</h3>
+            <p class="text-gray-500 text-sm max-w-sm leading-relaxed">
+                Não tem permissão para aceder aos relatórios e exportações.<br>
+                Contacte o administrador do sistema para obter acesso.
+            </p>
+        </div>
+        <a href="dashboard.html"
+           class="flex items-center gap-2 bg-uem-green hover:bg-green-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar ao Dashboard
+        </a>
+    </div>
+
+    <!-- ══ CONTEÚDO PRINCIPAL (com reports.view) ══ -->
+    <main id="mainContent" class="app-main hidden flex-1 overflow-y-auto p-6 space-y-6 fade-in">
+
+        <div class="app-page-hero">
+            <div>
+                <p class="text-[11px] uppercase tracking-[0.24em] text-orange-300 font-bold">Auditoria e Exportação</p>
+                <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Relatórios organizados para análise e impressão</h3>
+                <p class="text-sm text-gray-500 mt-1 max-w-2xl">Filtre por dia, acompanhe a actividade do sistema e exporte dados com uma apresentação mais limpa para revisão interna.</p>
+            </div>
+            <div class="app-hero-meta text-xs font-mono">
+                <i data-lucide="printer" class="w-4 h-4 text-orange-300"></i>
+                <span>Leitura no ecrã e impressão no mesmo fluxo</span>
+            </div>
+        </div>
+
+        <!-- ── Exportação de Dados ── -->
+        <div id="exportSection">
+            <h3 class="font-bold text-white mb-4 flex items-center gap-2">
+                <i data-lucide="download" class="w-4 h-4 text-orange-400"></i> Exportação de Dados
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                <!-- Card: Amostras -->
+                <div class="export-card app-record-card bg-dark-card border border-gray-700/40 rounded-2xl p-5">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="bg-green-500/10 p-2.5 rounded-xl"><i data-lucide="test-tube-2" class="w-5 h-5 text-green-400"></i></div>
+                        <div><h4 class="font-semibold text-white text-sm">Amostras</h4><p class="text-xs text-gray-500">Inventário completo</p></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mb-4">
+                        <span>Total:</span>
+                        <span id="exportTotalSamples" class="text-white font-mono">
+                            <span class="skeleton inline-block w-8 h-3 rounded align-middle"></span>
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 mb-3">
+                        <div><label class="text-[10px] text-gray-600 mb-1 block">De:</label><input type="date" id="samplesFrom" class="field py-2 text-xs"></div>
+                        <div><label class="text-[10px] text-gray-600 mb-1 block">Até:</label><input type="date" id="samplesTo" class="field py-2 text-xs"></div>
+                        <div><label class="text-[10px] text-gray-600 mb-1 block">Formato:</label>
+                            <div class="flex gap-1">
+                                <button onclick="exportData('samples','csv')" title="Exportar CSV"
+                                        class="flex-1 bg-green-900/30 border border-green-700/40 text-green-400 hover:bg-green-900/50 py-2 rounded-xl text-[10px] font-bold transition">
+                                    CSV
+                                </button>
+                                <button onclick="exportData('samples','pdf')" title="Exportar PDF"
+                                        class="flex-1 bg-red-900/30 border border-red-700/40 text-red-400 hover:bg-red-900/50 py-2 rounded-xl text-[10px] font-bold transition">
+                                    PDF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card: Processamentos -->
+                <div class="export-card app-record-card bg-dark-card border border-gray-700/40 rounded-2xl p-5">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="bg-purple-500/10 p-2.5 rounded-xl"><i data-lucide="dna" class="w-5 h-5 text-purple-400"></i></div>
+                        <div><h4 class="font-semibold text-white text-sm">Extracções DNA</h4><p class="text-xs text-gray-500">Histórico de processamentos</p></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mb-4">
+                        <span>Total:</span>
+                        <span id="exportTotalProc" class="text-white font-mono">
+                            <span class="skeleton inline-block w-8 h-3 rounded align-middle"></span>
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 mb-3">
+                        <div><label class="text-[10px] text-gray-600 mb-1 block">De:</label><input type="date" id="procFrom" class="field py-2 text-xs"></div>
+                        <div><label class="text-[10px] text-gray-600 mb-1 block">Até:</label><input type="date" id="procTo" class="field py-2 text-xs"></div>
+                        <div><label class="text-[10px] text-gray-600 mb-1 block">Formato:</label>
+                            <div class="flex gap-1">
+                                <button onclick="exportData('processings','csv')" title="Exportar CSV"
+                                        class="flex-1 bg-purple-900/30 border border-purple-700/40 text-purple-400 hover:bg-purple-900/50 py-2 rounded-xl text-[10px] font-bold transition">
+                                    CSV
+                                </button>
+                                <button onclick="exportData('processings','pdf')" title="Exportar PDF"
+                                        class="flex-1 bg-red-900/30 border border-red-700/40 text-red-400 hover:bg-red-900/50 py-2 rounded-xl text-[10px] font-bold transition">
+                                    PDF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card: Equipamentos -->
+                <div class="export-card app-record-card bg-dark-card border border-gray-700/40 rounded-2xl p-5">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="bg-yellow-500/10 p-2.5 rounded-xl"><i data-lucide="microscope" class="w-5 h-5 text-yellow-400"></i></div>
+                        <div><h4 class="font-semibold text-white text-sm">Equipamentos</h4><p class="text-xs text-gray-500">Inventário laboratorial</p></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mb-4">
+                        <span>Total:</span>
+                        <span id="exportTotalEquip" class="text-white font-mono">
+                            <span class="skeleton inline-block w-8 h-3 rounded align-middle"></span>
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="exportData('equipment','csv')"
+                                class="flex-1 flex items-center justify-center gap-1.5 bg-yellow-900/30 border border-yellow-700/40 text-yellow-400 hover:bg-yellow-900/50 py-2 rounded-xl text-xs font-semibold transition">
+                            CSV
+                        </button>
+                        <button onclick="exportData('equipment','pdf')"
+                                class="flex-1 flex items-center justify-center gap-1.5 bg-red-900/30 border border-red-700/40 text-red-400 hover:bg-red-900/50 py-2 rounded-xl text-xs font-semibold transition">
+                            PDF
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ── Log de Auditoria ── -->
+        <div id="auditPanel" class="bg-dark-card app-record-card border border-gray-700/50 rounded-2xl">
+            <div id="auditToolbar" class="px-6 py-4 border-b border-gray-700/50 flex flex-wrap items-center gap-3 justify-between">
+                <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-orange-400"></i>
+                    Log de Auditoria do Sistema
+                    <code class="text-[10px] text-gray-600 font-mono font-normal hidden sm:inline">/api/audit-logs</code>
+                </h3>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <!-- Filtro por acção -->
+                    <select id="logFilter" onchange="loadLogs()" class="field py-2 text-xs w-40 bg-dark-bg">
+                        <option value="">Todas as acções</option>
+                        <option value="created">Criação</option>
+                        <option value="updated">Actualização</option>
+                        <option value="deleted">Eliminação</option>
+                        <option value="login">Login</option>
+                        <option value="logout">Logout</option>
+                        <option value="report_exported">Exportação</option>
+                    </select>
+                    <!-- Filtro por utilizador (preenchido dinamicamente) -->
+                    <select id="logUserFilter" onchange="loadLogs()" class="field py-2 text-xs w-36 bg-dark-bg">
+                        <option value="">Todos os utilizadores</option>
+                    </select>
+                    <input type="date" id="logDateFilter" onchange="loadLogs()" class="field py-2 text-xs w-40 bg-dark-bg">
+                    <button onclick="setAuditToday()" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-xl text-xs font-semibold transition">
+                        Hoje
+                    </button>
+                    <button onclick="clearAuditFilters()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-semibold transition">
+                        Limpar
+                    </button>
+                    <button onclick="exportAuditCsv()" class="px-3 py-2 bg-orange-900/30 border border-orange-700/40 text-orange-300 hover:bg-orange-900/50 rounded-xl text-xs font-semibold transition">
+                        CSV Auditoria
+                    </button>
+                    <button onclick="printAuditReport()" class="px-3 py-2 bg-uem-green/20 border border-uem-green/30 text-green-300 hover:bg-uem-green/30 rounded-xl text-xs font-semibold transition">
+                        Imprimir
+                    </button>
+                    <button onclick="loadLogs()" class="p-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl transition" title="Actualizar">
+                        <i data-lucide="refresh-cw" class="w-4 h-4" id="logRefreshIcon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="auditPrintMeta" class="px-6 pt-2">
+                <h1 class="text-2xl font-bold">Relatório de Auditoria</h1>
+                <p class="text-sm mt-1" id="auditPrintSubtitle">Biobanco MHN</p>
+            </div>
+
+            <div class="px-6 py-4 border-b border-gray-700/50">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="audit-summary-card">
+                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Registos Carregados</p>
+                        <p class="text-xl font-bold text-white mt-1" id="logSummaryCount">—</p>
+                    </div>
+                    <div class="audit-summary-card">
+                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Utilizadores no Resultado</p>
+                        <p class="text-xl font-bold text-white mt-1" id="logSummaryUsers">—</p>
+                    </div>
+                    <div class="audit-summary-card">
+                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Período / Filtro</p>
+                        <p class="text-sm font-semibold text-white mt-1 leading-relaxed" id="logSummaryPeriod">Todos os dias</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="auditTableWrap" class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-700/50">
+                            <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500 whitespace-nowrap">Data/Hora</th>
+                            <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Utilizador</th>
+                            <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Acção</th>
+                            <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Recurso</th>
+                            <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Detalhe</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTable" class="divide-y divide-gray-700/30">
+                        <tr><td colspan="5" class="px-4 py-8"><div class="skeleton h-6 rounded-lg"></div></td></tr>
+                        <tr><td colspan="5" class="px-4 py-2"><div class="skeleton h-6 rounded-lg opacity-70"></div></td></tr>
+                        <tr><td colspan="5" class="px-4 py-2"><div class="skeleton h-6 rounded-lg opacity-40"></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-6 py-4 border-t border-gray-700/50 flex items-center justify-between">
+                <button onclick="changeLogPage(-1)" id="logPrev"
+                        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i> Anterior
+                </button>
+                <span class="text-xs text-gray-500 font-mono" id="logPageInfo">—</span>
+                <button onclick="changeLogPage(1)" id="logNext"
+                        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                    Próxima <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+    </main><!-- /mainContent -->
+
+</div><!-- /main column -->
+</div><!-- /flex wrapper -->
+
+<!-- Toast global -->
+<div id="globalToast" class="hidden fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-semibold border"></div>
+
+<!-- ══════════════════════ SCRIPTS ══════════════════════ -->
+<script src="auth.js?v=api-origin-20260520"></script>
+<script src="sidebar.js?v=api-origin-20260520"></script>
+<script>
+/* ════════════════════════════════════════════════════════
+   ALIAS
+════════════════════════════════════════════════════════ */
+function doLogout() { if (typeof auth !== 'undefined') auth.logout(); }
+
+/* ════════════════════════════════════════════════════════
+   ESTADO
+════════════════════════════════════════════════════════ */
+let logPage = 1, logTotalPages = 1;
+const _seenUsers = new Map(); // cache de utilizadores para o filtro
+let auditLastRows = [];
+let _restoreAuditAfterPrint = null;
+
+function restoreAuditAfterPrint() {
+    if (typeof _restoreAuditAfterPrint === 'function') {
+        const restore = _restoreAuditAfterPrint;
+        restore();
+    }
+}
+
+/* ════════════════════════════════════════════════════════
+   API HELPER
+   Usa `api` injectado pelo auth.js se disponível.
+════════════════════════════════════════════════════════ */
+const BASE = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : `${window.location.origin}/api`;
+const _tok  = () => localStorage.getItem('biobank_token') || '';
+const http  = {
+    get: url => fetch(BASE + url, {
+        headers: { Authorization: 'Bearer ' + _tok(), Accept: 'application/json' }
+    }),
+};
+const call = (typeof api !== 'undefined') ? api : http;
+
+/* ════════════════════════════════════════════════════════
+   1. TOTAIS — loadTotals()
+   ────────────────────────────────────────────────────────
+   Cada recurso é chamado independentemente. Se um retornar
+   403 (ex: Técnico sem acesso a equipamentos) o catch define
+   o valor como '0' sem travar os outros.
+   Suporta payloads: { total }, { meta: { total } }
+════════════════════════════════════════════════════════ */
+function _setTotal(elId, value) {
+    const el = document.getElementById(elId);
+    if (el) el.innerHTML = `<span class="font-mono">${value}</span>`;
+}
+
+async function _fetchTotal(endpoint) {
+    try {
+        const res = await call.get(`${endpoint}?per_page=1`);
+        if (!res.ok) return '0';             // 403 / 404 → gracioso
+        const d = await res.json();
+        const t = d.total ?? d.meta?.total;
+        return (t !== undefined && t !== null) ? String(t) : '—';
+    } catch {
+        return '0';                          // rede / parse error → gracioso
+    }
+}
+
+async function loadTotals() {
+    /* Todos em paralelo — cada um resolve individualmente */
+    const [s, p, e] = await Promise.all([
+        _fetchTotal('/samples'),
+        _fetchTotal('/processings'),
+        _fetchTotal('/equipment'),
+    ]);
+    _setTotal('exportTotalSamples', s);
+    _setTotal('exportTotalProc',    p);
+    _setTotal('exportTotalEquip',   e);
+}
+
+/* ════════════════════════════════════════════════════════
+   2. LOG DE AUDITORIA — loadLogs()
+   ────────────────────────────────────────────────────────
+   Rota: GET /api/audit-logs
+   Params: page, per_page, event, user_id
+   Payload esperado (spatie/laravel-activitylog):
+     { data: [{ id, created_at, event, description,
+               subject_type, subject_id,
+               causer: { id, name },
+               properties: { attributes, old } }],
+       current_page, last_page }
+   Fallback visual se a rota não existir ainda.
+════════════════════════════════════════════════════════ */
+const EVENT_STYLE = {
+    created: 'bg-green-900/40  text-green-400  border-green-800/50',
+    updated: 'bg-yellow-900/40 text-yellow-400 border-yellow-800/50',
+    deleted: 'bg-red-900/40    text-red-400    border-red-800/50',
+    login:   'bg-blue-900/40   text-blue-400   border-blue-800/50',
+    logout:  'bg-gray-700/60   text-gray-400   border-gray-600/40',
+    report_exported: 'bg-purple-900/40 text-purple-300 border-purple-800/50',
+};
+const RESOURCE_LABELS = {
+    'App\\Models\\Sample':     'Amostra',
+    'App\\Models\\Processing': 'Processamento',
+    'App\\Models\\Equipment':  'Equipamento',
+    'App\\Models\\Freezer':    'Geleira',
+    'App\\Models\\Container':  'Container',
+    'App\\Models\\User':       'Utilizador',
+    'App\\Models\\ProblemReport': 'Problema',
+    'App\\Models\\ContractTerm': 'Contrato',
+};
+
+async function loadLogs() {
+    const filters = getAuditFilters();
+    const params = getAuditParams();
+
+    const tbody    = document.getElementById('logsTable');
+    const spinner  = document.getElementById('logRefreshIcon');
+    spinner.classList.add('animate-spin');
+
+    tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-gray-600">
+        <div class="flex items-center justify-center gap-2">
+            <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-orange-400"></i>
+            <span class="text-sm">A carregar auditoria…</span>
+        </div>
+    </td></tr>`;
+    lucide.createIcons();
+
+    try {
+        const res = await call.get(`/audit-logs?${params}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rows = data.data || [];
+        auditLastRows = rows;
+        logTotalPages = data.last_page || 1;
+
+        document.getElementById('logPageInfo').textContent = `Pág. ${logPage} / ${logTotalPages} · ${data.total ?? rows.length} registos`;
+        document.getElementById('logPrev').disabled = logPage <= 1;
+        document.getElementById('logNext').disabled = logPage >= logTotalPages;
+
+        _populateUserFilter(rows); // enriquecer filtro
+        updateAuditSummary(rows, filters);
+
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-14 text-center text-gray-600">
+                <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 text-gray-700"></i>
+                <p class="text-sm">Sem registos de auditoria.</p>
+            </td></tr>`;
+            lucide.createIcons(); return;
+        }
+
+        const grouped = groupAuditRows(rows);
+        tbody.innerHTML = renderAuditRows(grouped);
+
+    } catch (err) {
+        console.warn('[audit-logs]', err.message);
+        updateAuditSummary([], filters);
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center">
+            <div class="flex flex-col items-center gap-2 text-gray-600">
+                <i data-lucide="alert-triangle" class="w-6 h-6 text-amber-600"></i>
+                <p class="text-sm">Endpoint <code class="font-mono text-amber-500 text-xs">/api/audit-logs</code> não disponível.</p>
+                <p class="text-xs text-gray-700">Verifique se a rota está registada e se o utilizador tem permissão.</p>
+            </div>
+        </td></tr>`;
+    } finally {
+        spinner.classList.remove('animate-spin');
+        lucide.createIcons();
+    }
+}
+
+function changeLogPage(d) {
+    logPage = Math.max(1, Math.min(logTotalPages, logPage + d));
+    loadLogs();
+}
+
+function getAuditFilters() {
+    return {
+        eventFilter: document.getElementById('logFilter').value,
+        userFilter: document.getElementById('logUserFilter').value,
+        dateFilter: document.getElementById('logDateFilter').value,
+    };
+}
+
+function getAuditParams(options = {}) {
+    const { all = false, page = logPage, perPage = 20 } = options;
+    const { eventFilter, userFilter, dateFilter } = getAuditFilters();
+    const params = new URLSearchParams();
+
+    if (all) {
+        params.set('all', '1');
+    } else {
+        params.set('page', String(page));
+        params.set('per_page', String(perPage));
+    }
+
+    if (eventFilter) params.set('event', eventFilter);
+    if (userFilter) params.set('user_id', userFilter);
+    if (dateFilter) params.set('date', dateFilter);
+
+    return params;
+}
+
+function renderAuditRows(grouped) {
+    return grouped.map(group => {
+        const items = group.items.map(l => {
+            const event       = l.event || l.action || '—';
+            const styleCls    = EVENT_STYLE[event] || 'bg-gray-700/60 text-gray-400 border-gray-600/40';
+            const causer      = l.causer?.name || l.user?.name || `#${l.causer_id || l.user_id || '?'}`;
+            const causerInit  = causer.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase() || '?';
+            const rawType     = l.subject_type || l.resource_type || '';
+            const resLabel    = RESOURCE_LABELS[rawType] || rawType.split('\\').pop() || '—';
+            const resId       = l.subject_id || l.resource_id || '';
+            const desc = l.description
+                || (l.properties?.attributes ? JSON.stringify(l.properties.attributes) : null)
+                || '—';
+            const dateStr = l.created_at
+                ? new Date(l.created_at).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
+                : '—';
+
+            return `<tr class="transition">
+                <td class="px-4 py-3 text-xs font-mono text-gray-500 whitespace-nowrap">${dateStr}</td>
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-6 h-6 rounded-full bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-[9px] text-orange-300 font-bold shrink-0">${causerInit}</div>
+                        <span class="text-xs text-gray-300 truncate max-w-[130px]" title="${_esc(causer)}">${causer}</span>
+                    </div>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="text-[10px] px-2 py-0.5 rounded-full border font-bold ${styleCls}">${event}</span>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="text-xs text-gray-300 font-medium">${resLabel}</span>
+                    ${resId ? `<span class="text-[10px] font-mono text-gray-600 ml-1">#${resId}</span>` : ''}
+                </td>
+                <td class="px-4 py-3 text-xs text-gray-500 max-w-xs truncate" title="${_esc(String(desc))}">
+                    ${_truncate(String(desc), 80)}
+                </td>
+            </tr>`;
+        }).join('');
+
+        return `
+            <tr>
+                <td colspan="5" class="px-4 py-3 bg-gray-800/30 border-y border-gray-700/40">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold text-white">${group.label}</p>
+                            <p class="text-[10px] text-gray-500">Actividades registadas neste dia</p>
+                        </div>
+                        <span class="text-[10px] px-2.5 py-1 rounded-full border border-gray-700/50 text-gray-400 font-semibold">${group.items.length} acção${group.items.length === 1 ? '' : 'ões'}</span>
+                    </div>
+                </td>
+            </tr>
+            ${items}
+        `;
+    }).join('');
+}
+
+function _populateUserFilter(rows) {
+    const sel = document.getElementById('logUserFilter');
+    rows.forEach(l => {
+        const id   = l.causer?.id || l.causer_id || l.user_id;
+        const name = l.causer?.name || l.user?.name;
+        if (id && name && !_seenUsers.has(id)) {
+            _seenUsers.set(id, name);
+            const opt = document.createElement('option');
+            opt.value = id; opt.textContent = name;
+            sel.appendChild(opt);
+        }
+    });
+}
+
+function groupAuditRows(rows) {
+    const groups = new Map();
+
+    rows.forEach(row => {
+        const key = row.created_at
+            ? new Date(row.created_at).toISOString().substring(0, 10)
+            : 'sem-data';
+        const label = row.created_at
+            ? new Date(row.created_at).toLocaleDateString('pt-PT', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
+            : 'Sem data';
+
+        if (!groups.has(key)) {
+            groups.set(key, { label, items: [] });
+        }
+
+        groups.get(key).items.push(row);
+    });
+
+    return [...groups.values()];
+}
+
+function updateAuditSummary(rows, filters = {}) {
+    const uniqueUsers = new Set(
+        rows
+            .map(row => row.causer?.name || row.user?.name || row.causer_id || row.user_id)
+            .filter(Boolean)
+    );
+    const parts = [];
+
+    if (filters.dateFilter) {
+        parts.push(`Dia ${new Date(filters.dateFilter + 'T00:00:00').toLocaleDateString('pt-PT', { day: '2-digit', month: 'long', year: 'numeric' })}`);
+    } else {
+        parts.push('Todos os dias');
+    }
+
+    if (filters.eventFilter) {
+        parts.push(`Acção: ${filters.eventFilter}`);
+    }
+
+    if (filters.userFilter) {
+        const userName = _seenUsers.get(Number(filters.userFilter)) || _seenUsers.get(filters.userFilter) || `Utilizador #${filters.userFilter}`;
+        parts.push(`Utilizador: ${userName}`);
+    }
+
+    document.getElementById('logSummaryCount').textContent = String(rows.length);
+    document.getElementById('logSummaryUsers').textContent = String(uniqueUsers.size);
+    document.getElementById('logSummaryPeriod').textContent = parts.join(' · ');
+    document.getElementById('auditPrintSubtitle').textContent = `Gerado em ${new Date().toLocaleString('pt-PT')} · ${parts.join(' · ')}`;
+}
+
+function setAuditToday() {
+    document.getElementById('logDateFilter').value = _today();
+    logPage = 1;
+    loadLogs();
+}
+
+function clearAuditFilters() {
+    document.getElementById('logFilter').value = '';
+    document.getElementById('logUserFilter').value = '';
+    document.getElementById('logDateFilter').value = '';
+    logPage = 1;
+    loadLogs();
+}
+
+async function exportAuditCsv() {
+    const { eventFilter, userFilter, dateFilter } = getAuditFilters();
+    const params = new URLSearchParams({ format: 'csv' });
+    if (eventFilter) params.set('event', eventFilter);
+    if (userFilter) params.set('user_id', userFilter);
+    if (dateFilter) params.set('date', dateFilter);
+
+    showGlobalToast('info', 'A preparar CSV da auditoria…');
+
+    try {
+        const res = await call.get(`/reports/audit/export?${params}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        _download(blob, `biobanco_auditoria_${dateFilter || 'completa'}_${_today()}.csv`);
+        showGlobalToast('success', 'Auditoria exportada com sucesso!');
+    } catch {
+        showGlobalToast('error', 'Não foi possível exportar a auditoria.');
+    }
+}
+
+async function printAuditReport() {
+    showGlobalToast('info', 'A preparar relatório completo para impressão…');
+
+    try {
+        const res = await call.get(`/audit-logs?${getAuditParams({ all: true })}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rows = data.data || [];
+
+        if (!rows.length) {
+            showGlobalToast('error', 'Não existem registos de auditoria para imprimir.');
+            return;
+        }
+
+        const tbody = document.getElementById('logsTable');
+        const pageInfo = document.getElementById('logPageInfo');
+        const prev = document.getElementById('logPrev');
+        const next = document.getElementById('logNext');
+        const previousState = {
+            tbody: tbody.innerHTML,
+            pageInfo: pageInfo.textContent,
+            prevDisabled: prev.disabled,
+            nextDisabled: next.disabled,
+            summaryCount: document.getElementById('logSummaryCount').textContent,
+            summaryUsers: document.getElementById('logSummaryUsers').textContent,
+            summaryPeriod: document.getElementById('logSummaryPeriod').textContent,
+            subtitle: document.getElementById('auditPrintSubtitle').textContent,
+        };
+
+        _restoreAuditAfterPrint = () => {
+            tbody.innerHTML = previousState.tbody;
+            pageInfo.textContent = previousState.pageInfo;
+            prev.disabled = previousState.prevDisabled;
+            next.disabled = previousState.nextDisabled;
+            document.getElementById('logSummaryCount').textContent = previousState.summaryCount;
+            document.getElementById('logSummaryUsers').textContent = previousState.summaryUsers;
+            document.getElementById('logSummaryPeriod').textContent = previousState.summaryPeriod;
+            document.getElementById('auditPrintSubtitle').textContent = previousState.subtitle;
+            lucide.createIcons();
+            _restoreAuditAfterPrint = null;
+        };
+
+        const grouped = groupAuditRows(rows);
+        tbody.innerHTML = renderAuditRows(grouped);
+        updateAuditSummary(rows, getAuditFilters());
+        pageInfo.textContent = `Impressão · ${rows.length} registos`;
+        prev.disabled = true;
+        next.disabled = true;
+        lucide.createIcons();
+
+        setTimeout(() => window.print(), 60);
+    } catch {
+        showGlobalToast('error', 'Não foi possível preparar a impressão da auditoria.');
+    }
+}
+
+/* ════════════════════════════════════════════════════════
+   3. EXPORTAÇÃO — exportData(resource, format)
+   ────────────────────────────────────────────────────────
+   Rota primária:  GET /api/reports/{resource}/export?format=csv|excel&from=&to=
+   Fallback local: gera CSV a partir do endpoint de listagem
+                   se a rota dedicada retornar erro.
+   Suporte Excel:  o Laravel deve retornar o ficheiro .xlsx
+                   como blob binário (Maatwebsite/Excel).
+════════════════════════════════════════════════════════ */
+const EXPORT_ROUTES = {
+    samples:     '/reports/samples/export',
+    processings: '/reports/processings/export',
+    equipment:   '/reports/equipment/export',
+};
+const LIST_ROUTES = {
+    samples:     '/samples',
+    processings: '/processings',
+    equipment:   '/equipment',
+};
+const DATE_FIELDS = {
+    samples:     { from: 'samplesFrom', to: 'samplesTo' },
+    processings: { from: 'procFrom',    to: 'procTo'    },
+    equipment:   { from: null,          to: null        },
+};
+
+async function exportData(resource, format) {
+    const df     = DATE_FIELDS[resource] || {};
+    const fromV  = df.from ? (document.getElementById(df.from)?.value || '') : '';
+    const toV    = df.to   ? (document.getElementById(df.to)?.value   || '') : '';
+    const label  = format.toUpperCase();
+    const params = new URLSearchParams({ format });
+    if (fromV) params.set('from', fromV);
+    if (toV)   params.set('to',   toV);
+
+    showGlobalToast('info', `A preparar ${label} de ${resource}…`);
+
+    /* ── Tentativa 1: rota Laravel dedicada ── */
+    try {
+        const res = await call.get(`${EXPORT_ROUTES[resource]}?${params}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const ext  = format === 'excel' ? 'xlsx' : format;
+        _download(blob, `biobanco_${resource}_${_today()}.${ext}`);
+        showGlobalToast('success', `${label} exportado com sucesso!`);
+        return;
+    } catch (err) {
+        console.warn(`[export] ${EXPORT_ROUTES[resource]} falhou (${err.message}). Fallback local.`);
+    }
+
+    if (format === 'pdf') {
+        showGlobalToast('error', 'Falha ao gerar PDF via servidor.');
+        return;
+    }
+
+    /* ── Fallback: CSV gerado localmente ── */
+    try {
+        const fParams = new URLSearchParams({ per_page: 9999 });
+        if (fromV) fParams.set('from', fromV);
+        if (toV)   fParams.set('to',   toV);
+        const res  = await call.get(`${LIST_ROUTES[resource]}?${fParams}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rows = data.data || data;
+        if (format === 'excel')
+            showGlobalToast('info', 'Servidor sem suporte Excel. A gerar CSV equivalente.');
+        _download(
+            new Blob([_toCSV(rows)], { type: 'text/csv;charset=utf-8;' }),
+            `biobanco_${resource}_${_today()}.csv`
+        );
+        showGlobalToast('success', 'CSV gerado localmente.');
+    } catch {
+        showGlobalToast('error', 'Erro ao exportar. Verifique a ligação à API.');
+    }
+}
+
+/* Serializa array de objectos para CSV, achatando objectos aninhados */
+function _toCSV(arr) {
+    if (!arr.length) return '';
+    const flat = obj => Object.entries(obj).reduce((acc, [k, v]) => {
+        if (v && typeof v === 'object' && !Array.isArray(v))
+            Object.assign(acc, Object.fromEntries(Object.entries(flat(v)).map(([k2, v2]) => [`${k}.${k2}`, v2])));
+        else acc[k] = Array.isArray(v) ? v.join(';') : (v ?? '');
+        return acc;
+    }, {});
+    const rows  = arr.map(r => flat(r));
+    const keys  = [...new Set(rows.flatMap(Object.keys))];
+    const esc   = v => { const s = String(v ?? ''); return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g,'""')}"` : s; };
+    return [keys.join(','), ...rows.map(r => keys.map(k => esc(r[k] ?? '')).join(','))].join('\n');
+}
+
+function _download(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+}
+
+/* ════════════════════════════════════════════════════════
+   TOAST GLOBAL
+════════════════════════════════════════════════════════ */
+function showGlobalToast(type, msg) {
+    const el = document.getElementById('globalToast');
+    const S = { success:'bg-green-950 border-green-800/60 text-green-300', error:'bg-red-950 border-red-800/60 text-red-300', info:'bg-blue-950 border-blue-800/60 text-blue-300' };
+    const I = { success:'check-circle', error:'alert-circle', info:'info' };
+    el.className = `fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-semibold border ${S[type]||S.info}`;
+    el.innerHTML = `<i data-lucide="${I[type]||'info'}" class="w-4 h-4"></i>${msg}`;
+    el.classList.remove('hidden'); lucide.createIcons();
+    if (window.showAppToast) window.showAppToast(type, msg);
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('hidden'), 4500);
+}
+
+/* ════════════════════════════════════════════════════════
+   USER INFO (header avatar)
+════════════════════════════════════════════════════════ */
+function loadUserInfo() {
+    const u = (typeof auth !== 'undefined') ? auth.getUser() : JSON.parse(localStorage.getItem('biobank_user') || 'null');
+    if (!u) return;
+    const el = document.getElementById('headerUserInitials');
+    if (el) el.textContent = u.name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+
+/* ════════════════════════════════════════════════════════
+   5. VERIFICAÇÃO DE PERMISSÃO — reports.view
+   ────────────────────────────────────────────────────────
+   Chamada após o sidebar.js ter injectado o HTML e
+   registado hasPermission().
+   • Sem permissão → ecrã "Acesso Negado", sem chamadas API.
+   • Com permissão → carrega dados normalmente.
+   • Administradores passam sempre (hasPermission devolve true).
+════════════════════════════════════════════════════════ */
+function checkAccessAndBoot() {
+    const canView = (typeof hasPermission !== 'undefined')
+        ? hasPermission('reports.view')
+        : true; // fallback seguro se sidebar.js não estiver disponível
+
+    const mainEl   = document.getElementById('mainContent');
+    const deniedEl = document.getElementById('accessDenied');
+
+    if (!canView) {
+        mainEl.classList.add('hidden');
+        mainEl.classList.remove('flex');
+        deniedEl.classList.remove('hidden');
+        deniedEl.classList.add('flex');
+        lucide.createIcons();
+        return; // parar — não carregar dados de API
+    }
+
+    mainEl.classList.remove('hidden');
+    deniedEl.classList.add('hidden');
+    deniedEl.classList.remove('flex');
+
+    loadUserInfo();
+    loadTotals();
+    loadLogs();
+}
+
+/* ════════════════════════════════════════════════════════
+   UTILIDADES
+════════════════════════════════════════════════════════ */
+function _today()         { return new Date().toISOString().substring(0, 10); }
+function _truncate(s, n)  { return s && s.length > n ? s.slice(0, n) + '…' : (s || '—'); }
+function _esc(s)          { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ════════════════════════════════════════════════════════
+   BOOT
+   sidebar.js precisa de um microtick para injectar o HTML
+   e registar hasPermission() antes de checkAccessAndBoot().
+════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+    window.addEventListener('afterprint', restoreAuditAfterPrint);
+
+    if (window.matchMedia) {
+        const media = window.matchMedia('print');
+        const handlePrintChange = event => {
+            if (!event.matches) restoreAuditAfterPrint();
+        };
+
+        if (typeof media.addEventListener === 'function') {
+            media.addEventListener('change', handlePrintChange);
+        } else if (typeof media.addListener === 'function') {
+            media.addListener(handlePrintChange);
+        }
+    }
+
+    setTimeout(checkAccessAndBoot, 0);
+});
+</script>
+</body>
+</html>

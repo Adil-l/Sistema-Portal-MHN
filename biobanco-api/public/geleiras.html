@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geleiras — Biobanco MHN</title>
+    <!-- Aplicar tema antes do render para evitar flash -->
+    <script>
+        (function(){
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem: { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body { font-family:'Inter',sans-serif; }
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+        .fade-in{animation:fadeIn 0.4s cubic-bezier(0.4,0,0.2,1) both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .nav-item.active{background:rgba(0,151,57,0.12);color:#4ade80;border-right:3px solid #4ade80;font-weight:600}
+        .nav-item:not(.active):hover{background:rgba(255,255,255,0.05)}
+        .stripe{height:3px;background:linear-gradient(90deg,#009739 33%,#FFD100 33% 66%,#E4002B 66%)}
+        input:focus,select:focus,textarea:focus{outline:none;border-color:#009739!important;box-shadow:0 0 0 2px rgba(0,151,57,0.2)}
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.75rem;padding:0.625rem 0.875rem;font-size:0.875rem;width:100%;transition:border-color 0.2s,box-shadow 0.2s}
+        .field::placeholder{color:#475569}
+        .modal-overlay{background:rgba(0,0,0,0.7);backdrop-filter:blur(6px)}
+        .modal-open{display:flex!important}
+
+        /* Tree connector lines */
+        .tree-children{border-left:2px solid #1e3a5f;margin-left:1.25rem;padding-left:0.875rem}
+        .tree-row{transition:background 0.15s;border-radius:0.625rem}
+        .tree-row:hover{background:rgba(255,255,255,0.04)}
+
+        /* Occupancy bar */
+        .occ-bar-bg{height:5px;background:#1e293b;border-radius:3px;overflow:hidden}
+        .occ-bar-fill{height:100%;border-radius:3px;transition:width 0.5s ease}
+
+        /* Skeleton */
+        .skeleton{background:linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:0.5rem}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+        /* Freezer row select */
+        .freezer-row{transition:background 0.15s,border-color 0.15s;cursor:pointer}
+        .freezer-row:hover{background:rgba(6,182,212,0.04);border-color:#334155}
+        .freezer-row.selected{background:rgba(6,182,212,0.08)!important;border-color:rgb(6 182 212 / 0.5)!important}
+
+        /* Temp colors */
+        .temp-ultra{color:#67e8f9}
+        .temp-deep{color:#60a5fa}
+        .temp-normal{color:#fbbf24}
+        .temp-room{color:#f87171}
+
+        /* Tema claro/escuro gerido globalmente por sidebar.js */
+        /* Light mode: estilos específicos desta página */
+        html:not(.dark) .field{background:#f8fafc;border-color:#e2e8f0;color:#1e293b}
+        html:not(.dark) select.field{background:#f8fafc!important}
+        html:not(.dark) .tree-children{border-left-color:#cbd5e1}
+        html:not(.dark) .tree-row:hover{background:rgba(0,0,0,0.03)}
+        html:not(.dark) .occ-bar-bg{background:#e2e8f0}
+        html:not(.dark) .skeleton{background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%}
+        html:not(.dark) .freezer-row.selected{background:rgba(6,182,212,0.06)!important;border-color:rgb(6 182 212/0.4)!important}
+    </style>
+    <link rel="stylesheet" href="theme.css">
+    <!-- Leaflet (mapa interactivo — sem chave de API) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        #freezerMap { height: 230px; border-radius: 0.75rem; z-index: 0; border: 1px solid #334155; }
+        html:not(.dark) #freezerMap { border-color: #e2e8f0; }
+        .leaflet-container { font-family: 'Inter', sans-serif; background: #0f172a; }
+        html:not(.dark) .leaflet-container { background: #f8fafc; }
+        .leaflet-control-attribution { font-size: 9px !important; }
+        /* Animação do mapa ao expandir */
+        #mapSection { transition: max-height 0.35s ease, opacity 0.3s ease; overflow: hidden; }
+        #mapSection.collapsed { max-height: 0; opacity: 0; pointer-events: none; }
+        #mapSection.expanded  { max-height: 400px; opacity: 1; }
+    </style>
+</head>
+<body data-page="freezers" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white bg-grid">
+<div class="flex h-full">
+
+<!-- ══════════════════════════════════ SIDEBAR ══════════════════════════════════ -->
+<div id="sidebar-container"></div>
+
+<!-- ══════════════════════════════════ MAIN ══════════════════════════════════ -->
+<div class="flex-1 flex flex-col h-full overflow-hidden">
+
+    <!-- Header -->
+    <header class="app-topbar bg-dark-card border-b border-gray-700/50 h-16 px-6 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="app-topbar-icon text-cyan-400">
+                <i data-lucide="snowflake" class="w-5 h-5"></i>
+            </div>
+            <div class="app-topbar-copy min-w-0">
+                <p class="text-[11px] uppercase tracking-[0.24em] text-cyan-300 font-bold">Armazenamento</p>
+                <h2 class="font-bold text-white text-base leading-tight">Gestão de Geleiras & Containers</h2>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button onclick="openFreezerModal(null)" data-permission="freezers.manage"
+                    class="flex items-center gap-2 bg-cyan-900/30 border border-cyan-700/40 text-cyan-400 hover:bg-cyan-900/50 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> Nova Geleira
+            </button>
+            <div class="app-topbar-user cursor-pointer" onclick="window.location='configuracoes.html'">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                    <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                </div>
+                <div class="w-9 h-9 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-sm" id="headerUserInitials">?</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Content -->
+    <main class="app-main flex-1 overflow-y-auto p-6 space-y-5 fade-in">
+
+        <div class="app-page-hero">
+            <div>
+                <p class="text-[11px] uppercase tracking-[0.24em] text-cyan-300 font-bold">Armazenamento</p>
+                <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Estrutura física de geleiras e containers</h3>
+                <p class="text-sm text-gray-500 mt-1 max-w-2xl">Acompanhe a ocupação, localize hierarquias com clareza e registe novas unidades com uma leitura mais directa do espaço de armazenamento.</p>
+            </div>
+            <div class="app-hero-meta text-xs font-mono">
+                <i data-lucide="thermometer" class="w-4 h-4 text-cyan-300"></i>
+                <span>Mapa térmico, hierarquia e ocupação em uma vista</span>
+            </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-cyan-500/10 p-2.5 rounded-xl"><i data-lucide="snowflake" class="w-5 h-5 text-cyan-400"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiFreezers">—</p><p class="text-xs text-gray-500">Geleiras</p></div>
+            </div>
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-blue-500/10 p-2.5 rounded-xl"><i data-lucide="layers" class="w-5 h-5 text-blue-400"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiContainers">—</p><p class="text-xs text-gray-500">Containers</p></div>
+            </div>
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-green-500/10 p-2.5 rounded-xl"><i data-lucide="test-tube-2" class="w-5 h-5 text-green-400"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiSamples">—</p><p class="text-xs text-gray-500">Amostras Guardadas</p></div>
+            </div>
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-yellow-500/10 p-2.5 rounded-xl"><i data-lucide="thermometer" class="w-5 h-5 text-yellow-400"></i></div>
+                <div><p class="text-2xl font-bold text-white font-mono text-xl" id="kpiAvgTemp">—</p><p class="text-xs text-gray-500">Temp. Média</p></div>
+            </div>
+        </div>
+
+        <!-- Main layout: left = freezer table, right = container tree panel -->
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-5">
+
+            <!-- ── LEFT: Freezers Table ── -->
+            <div class="xl:col-span-2 bg-dark-card border border-gray-700/50 rounded-2xl overflow-hidden flex flex-col">
+                <div class="px-5 py-4 border-b border-gray-700/50 flex items-center justify-between shrink-0">
+                    <h3 class="font-semibold text-white text-sm flex items-center gap-2">
+                        <i data-lucide="database" class="w-4 h-4 text-cyan-400"></i> Geleiras Registadas
+                    </h3>
+                    <button onclick="loadFreezers()" class="p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700/50 rounded-lg transition" title="Actualizar">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Freezer list -->
+                <div id="freezerList" class="flex-1 overflow-y-auto p-4 space-y-2.5 max-h-[560px]">
+                    <div class="skeleton h-20 rounded-xl"></div>
+                    <div class="skeleton h-20 rounded-xl opacity-75"></div>
+                    <div class="skeleton h-20 rounded-xl opacity-50"></div>
+                </div>
+            </div>
+
+            <!-- ── RIGHT: Container Tree + Occupancy Map ── -->
+            <div class="xl:col-span-3 bg-dark-card border border-gray-700/50 rounded-2xl overflow-hidden flex flex-col">
+                <!-- Panel header -->
+                <div class="px-5 py-4 border-b border-gray-700/50 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="git-branch" class="w-4 h-4 text-blue-400"></i>
+                        <h3 class="font-semibold text-white text-sm">Hierarquia de Containers</h3>
+                        <span id="selectedFreezerBadge" class="hidden text-[10px] px-2 py-0.5 bg-cyan-900/40 text-cyan-400 border border-cyan-700/40 rounded-full font-mono"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <!-- Generate containers button -->
+                        <button id="btnGenerate" onclick="openGenerateModal()" disabled data-permission="freezers.manage"
+                                class="text-xs flex items-center gap-1.5 bg-purple-900/30 border border-purple-700/40 text-purple-400 hover:bg-purple-900/50 px-3 py-1.5 rounded-lg transition disabled:opacity-30 disabled:cursor-not-allowed">
+                            <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i> Gerar em Massa
+                        </button>
+                        <!-- Add root container -->
+                        <button id="btnAddRoot" onclick="openContainerModal(null)" disabled data-permission="freezers.manage"
+                                class="text-xs flex items-center gap-1.5 bg-blue-900/30 border border-blue-700/40 text-blue-400 hover:bg-blue-900/50 px-3 py-1.5 rounded-lg transition disabled:opacity-30 disabled:cursor-not-allowed">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Type warning banner -->
+                <div id="typeWarningBanner" class="hidden mx-4 mt-3 p-3 rounded-xl bg-amber-900/30 border border-amber-700/40 text-amber-400 text-xs flex items-start gap-2">
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i>
+                    <span id="typeWarningText"></span>
+                </div>
+
+                <!-- Tree area -->
+                <div id="containerTree" class="flex-1 overflow-y-auto p-4 max-h-[520px]">
+                    <div class="flex flex-col items-center justify-center h-full py-16 text-gray-600">
+                        <i data-lucide="mouse-pointer-click" class="w-10 h-10 mb-3 text-gray-700"></i>
+                        <p class="text-sm text-center">Seleccione uma geleira para ver e gerir<br>a hierarquia de containers.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /grid -->
+    </main>
+</div><!-- /main -->
+</div><!-- /flex -->
+
+<!-- ══════════════════════════════ MODAL: Geleira ══════════════════════════════ -->
+<div id="modalFreezer" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col" style="max-height:92vh">
+        <div class="stripe shrink-0"></div>
+        <div class="p-6 overflow-y-auto flex-1">
+            <div class="flex items-start justify-between gap-4 mb-5">
+                <div class="app-modal-copy">
+                    <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                        <i data-lucide="snowflake" class="w-5 h-5 text-cyan-400"></i>
+                        <span id="modalFreezerTitle">Nova Geleira</span>
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-1">Registe a unidade, temperatura e localização física para manter o armazenamento exacto.</p>
+                </div>
+                <button onclick="closeModals()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="freezerToast" class="hidden mb-4 p-3 rounded-xl text-sm"></div>
+            <form id="formFreezer" novalidate class="space-y-4">
+                <input type="hidden" id="freezer_id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="lbl">Nome *</label>
+                        <input type="text" id="freezer_name" placeholder="Ultra-Freezer 01" class="field" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Código *</label>
+                        <input type="text" id="freezer_code" placeholder="UF-01" class="field font-mono" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Temperatura (°C) *</label>
+                        <input type="number" id="freezer_temperature" placeholder="-80" step="0.1" class="field font-mono" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Tipo *</label>
+                        <select id="freezer_type" class="field bg-dark-bg">
+                            <option value="processada">Processada</option>
+                            <option value="nao_processada">Não Processada</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Localização *</label>
+                        <input type="text" id="freezer_location" placeholder="Lab. 2 - Sala Fria" class="field" required>
+                    </div>
+                    <div class="col-span-2">
+                        <label class="lbl">Descrição</label>
+                        <textarea id="freezer_description" rows="2" placeholder="Notas opcionais..." class="field resize-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- ── GEOLOCALIZAÇÃO ── -->
+                <div>
+                    <!-- Toggle button -->
+                    <button type="button" id="mapToggleBtn" onclick="toggleMapSection()"
+                            class="w-full flex items-center justify-between gap-2 text-xs px-3 py-2.5 bg-slate-800/60 border border-slate-700/60 hover:border-cyan-700/50 hover:bg-cyan-900/10 text-gray-400 hover:text-cyan-400 rounded-xl transition font-semibold">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                            <span id="mapToggleLabel">Definir localização no mapa (opcional)</span>
+                        </span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform" id="mapToggleIcon"></i>
+                    </button>
+
+                    <!-- Map panel (colapsável) -->
+                    <div id="mapSection" class="collapsed mt-2 space-y-2">
+                        <!-- Geocoding search -->
+                        <div class="flex gap-2">
+                            <input type="text" id="geoSearch"
+                                   placeholder="Pesquisar endereço ou cidade…"
+                                   class="field flex-1 text-sm"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault();geocodeSearch();}">
+                            <button type="button" onclick="geocodeSearch()" title="Pesquisar"
+                                    class="shrink-0 bg-cyan-900/30 border border-cyan-700/40 text-cyan-400 hover:bg-cyan-900/60 px-3 py-2 rounded-xl transition">
+                                <i data-lucide="search" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="geolocateMe()" title="Usar a minha localização actual"
+                                    class="shrink-0 bg-blue-900/30 border border-blue-700/40 text-blue-400 hover:bg-blue-900/60 px-3 py-2 rounded-xl transition">
+                                <i data-lucide="navigation" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- Mapa Leaflet -->
+                        <div id="freezerMap"></div>
+
+                        <!-- Coordenadas e dica -->
+                        <div class="flex items-center justify-between">
+                            <p id="geoCoords" class="text-[10px] font-mono text-gray-600">
+                                Clique no mapa para definir o ponto exacto
+                            </p>
+                            <button type="button" onclick="clearGeo()"
+                                    class="text-[10px] text-gray-600 hover:text-red-400 transition flex items-center gap-1">
+                                <i data-lucide="x" class="w-3 h-3"></i> Limpar
+                            </button>
+                        </div>
+
+                        <!-- Hidden inputs -->
+                        <input type="hidden" id="freezer_lat">
+                        <input type="hidden" id="freezer_lng">
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModals()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                    <button type="submit" class="flex-1 bg-cyan-700 hover:bg-cyan-600 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i><span id="freezerSaveTxt">Guardar Geleira</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════ MODAL: Container ══════════════════════════════ -->
+<div id="modalContainer" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+        <div class="stripe"></div>
+        <div class="p-6">
+            <div class="flex items-start justify-between gap-4 mb-5">
+                <div class="app-modal-copy">
+                    <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                        <i data-lucide="archive" class="w-5 h-5 text-blue-400"></i>
+                        <span id="modalContainerTitle">Novo Container</span>
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-1">Defina a posição hierárquica onde as amostras ficam guardadas e mantenha a navegação mais clara.</p>
+                </div>
+                <button onclick="closeModals()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <!-- Context info: which container will be the parent -->
+            <div id="containerParentCtx" class="hidden mb-4 p-3 rounded-xl bg-blue-950/30 border border-blue-700/30 text-blue-300 text-xs flex items-center gap-2">
+                <i data-lucide="corner-down-right" class="w-3.5 h-3.5 shrink-0"></i>
+                <span id="containerParentLabel">Sub-container de: —</span>
+            </div>
+            <div id="containerToast" class="hidden mb-4 p-3 rounded-xl text-sm"></div>
+            <form id="formContainer" novalidate class="space-y-4">
+                <input type="hidden" id="cont_freezer_id">
+                <input type="hidden" id="cont_parent_id">
+                <div>
+                    <label class="lbl">Categoria *</label>
+                    <select id="cont_category" class="field bg-dark-bg">
+                        <option value="cacifo">📦 Cacifo (Nível 1)</option>
+                        <option value="gaveta">🗂️ Gaveta (Nível 2)</option>
+                        <option value="caixa">📫 Caixa (Nível 3)</option>
+                        <option value="rack">🔲 Rack</option>
+                        <option value="slot">🔵 Slot</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl">Nome *</label>
+                    <input type="text" id="cont_name" placeholder="Ex: Cacifo A / Gaveta 03 / Slot 12" class="field" required>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModals()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                    <button type="submit" class="flex-1 bg-blue-700 hover:bg-blue-600 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i><span id="containerSaveTxt">Guardar</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════ MODAL: Gerar em Massa ══════════════════════════════ -->
+<div id="modalGenerate" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div class="stripe"></div>
+        <div class="p-6">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                    <i data-lucide="wand-sparkles" class="w-5 h-5 text-purple-400"></i>
+                    Gerar Containers em Massa
+                </h3>
+                <button onclick="closeModals()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="generateToast" class="hidden mb-4 p-3 rounded-xl text-sm"></div>
+            <form id="formGenerate" novalidate class="space-y-4">
+                <input type="hidden" id="gen_parent_id">
+                <div>
+                    <label class="lbl">Container Pai (opcional)</label>
+                    <select id="gen_parent_select" class="field bg-dark-bg">
+                        <option value="">— Raiz da Geleira —</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="lbl">Categoria *</label>
+                        <select id="gen_category" class="field bg-dark-bg">
+                            <option value="cacifo">Cacifo</option>
+                            <option value="gaveta">Gaveta</option>
+                            <option value="caixa">Caixa</option>
+                            <option value="rack">Rack</option>
+                            <option value="slot">Slot</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Quantidade *</label>
+                        <input type="number" id="gen_quantity" min="1" max="100" value="5" class="field font-mono" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl">Prefixo do Nome *</label>
+                    <input type="text" id="gen_prefix" placeholder="Ex: Cacifo / Gaveta / Slot" class="field" required>
+                    <p class="text-[10px] text-gray-600 mt-1">Resultará em: <span id="gen_preview" class="font-mono text-gray-500">Cacifo 01, Cacifo 02 …</span></p>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModals()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                    <button type="submit" class="flex-1 bg-purple-700 hover:bg-purple-600 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                        <i data-lucide="wand-sparkles" class="w-4 h-4"></i><span id="genSaveTxt">Gerar</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════ MODAL: Toggle Status confirm ══════════════════════════════ -->
+<div id="modalToggle" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl p-7 max-w-sm w-full shadow-2xl">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="bg-yellow-500/10 p-2.5 rounded-xl"><i data-lucide="toggle-left" class="w-5 h-5 text-yellow-400"></i></div>
+            <h3 class="font-bold text-white">Alterar Estado</h3>
+        </div>
+        <p class="text-sm text-gray-400 mb-6" id="toggleMsg">Tem a certeza?</p>
+        <div class="flex gap-3">
+            <button onclick="closeModals()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+            <button onclick="confirmToggle()" class="flex-1 bg-yellow-700 hover:bg-yellow-600 text-white py-3 rounded-xl text-sm font-bold transition">Confirmar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════ MODAL: Delete ══════════════════════════════ -->
+<div id="modalDelete" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl p-7 max-w-sm w-full shadow-2xl">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="bg-red-500/10 p-2.5 rounded-xl"><i data-lucide="trash-2" class="w-5 h-5 text-red-400"></i></div>
+            <div>
+                <h3 class="font-bold text-white">Confirmar Eliminação</h3>
+                <p class="text-[11px] text-gray-500">Esta acção não pode ser desfeita.</p>
+            </div>
+        </div>
+        <p class="text-sm text-gray-400 mb-2" id="deleteMsg">Tem a certeza?</p>
+        <!-- Warning when samples exist -->
+        <div id="deleteSampleWarning" class="hidden mb-4 p-3 rounded-xl bg-red-950/40 border border-red-800/40 text-red-400 text-xs flex items-start gap-2">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i>
+            <span id="deleteSampleWarnText"></span>
+        </div>
+        <div class="flex gap-3 mt-4">
+            <button onclick="closeModals()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+            <button onclick="confirmDelete()" id="btnConfirmDelete" class="flex-1 bg-red-700 hover:bg-red-600 text-white py-3 rounded-xl text-sm font-bold transition">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════ SCRIPTS ══════════════════════════════ -->
+<style>
+    .lbl{display:block;font-size:0.625rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#64748b;margin-bottom:0.375rem}
+</style>
+<!-- ══════════════════════════════ TOAST GLOBAL (notificações flutuantes) ══════════════════════════════ -->
+<div id="toastStack" class="fixed top-5 right-5 z-[9999] flex flex-col gap-2.5 pointer-events-none" style="min-width:300px;max-width:380px"></div>
+
+<script src="auth.js?v=api-origin-20260520"></script>
+<script src="sidebar.js?v=api-origin-20260520"></script>
+<script>
+/* ══════════════════════════════ ALIASES (compatibilidade) ══════════════════════════════ */
+function doLogout() { if (typeof auth !== 'undefined') auth.logout(); }
+
+/* ══════════════════════════════ STATE ══════════════════════════════ */
+let selectedFreezer  = null;   // full freezer object
+let allContainers    = [];     // flat list of containers for the selected freezer
+let deleteAction     = null;
+let toggleAction     = null;
+let freezerMap       = null;   // Leaflet map instance
+let freezerMarker    = null;   // Leaflet marker
+let mapExpanded      = false;  // map section state
+
+/* ══════════════════════════════ USER INFO (header) ══════════════════════════════ */
+function loadUserInfo() {
+    const user = (typeof auth !== 'undefined') ? auth.getUser() : JSON.parse(localStorage.getItem('biobank_user') || 'null');
+    if (!user) return;
+    const el = document.getElementById('headerUserInitials');
+    if (el) el.textContent = user.name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+
+/* ══════════════════════════════ MODALS ══════════════════════════════ */
+function closeModals() {
+    document.querySelectorAll('[id^="modal"]').forEach(m => { m.classList.add('hidden'); m.classList.remove('modal-open'); });
+}
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('modal-open'); lucide.createIcons(); }
+document.querySelectorAll('[id^="modal"]').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+
+/* ══════════════════════════════ API HELPER ══════════════════════════════ */
+const BASE = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : `${window.location.origin}/api`;
+function getToken() { return localStorage.getItem('biobank_token') || ''; }
+const http = {
+    get:    (url)       => fetch(BASE+url, { headers:{ Authorization:'Bearer '+getToken(), Accept:'application/json'}}),
+    post:   (url, body) => fetch(BASE+url, { method:'POST',  headers:{ Authorization:'Bearer '+getToken(), 'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify(body)}),
+    put:    (url, body) => fetch(BASE+url, { method:'PUT',   headers:{ Authorization:'Bearer '+getToken(), 'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify(body)}),
+    patch:  (url)       => fetch(BASE+url, { method:'PATCH', headers:{ Authorization:'Bearer '+getToken(), Accept:'application/json'}}),
+    delete: (url)       => fetch(BASE+url, { method:'DELETE',headers:{ Authorization:'Bearer '+getToken(), Accept:'application/json'}}),
+};
+const call = typeof api !== 'undefined' ? api : http;
+
+/* ══════════════════════════════ TOAST INLINE (dentro dos modais) ══════════════════════════════ */
+function showToast(elId, type, msg) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.className = `mb-4 p-3 rounded-xl text-sm flex items-start gap-2 ${
+        type === 'success'
+            ? 'bg-green-950/60 border border-green-800/50 text-green-400'
+            : 'bg-red-950/60 border border-red-800/50 text-red-400'
+    }`;
+    el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 mt-0.5 shrink-0"></i><span>${msg}</span>`;
+    el.classList.remove('hidden');
+    lucide.createIcons();
+    if (type === 'success') setTimeout(() => el.classList.add('hidden'), 5000);
+}
+
+/* ══════════════════════════════ NOTIFY — notificação flutuante global ══════════════════════════════ */
+function notify(type, msg) {
+    // Disparar também o sistema global do sidebar, se existir
+    if (window.showAppToast) window.showAppToast(type, msg);
+
+    const stack = document.getElementById('toastStack');
+    if (!stack) return;
+
+    const configs = {
+        success: { border: 'border-green-700/50', bg: 'bg-green-950/90',  text: 'text-green-300',  icon: 'check-circle',    bar: 'bg-green-500' },
+        error:   { border: 'border-red-700/50',   bg: 'bg-red-950/90',    text: 'text-red-300',    icon: 'alert-circle',    bar: 'bg-red-500'   },
+        warning: { border: 'border-yellow-700/50', bg: 'bg-yellow-950/90', text: 'text-yellow-300', icon: 'alert-triangle',  bar: 'bg-yellow-500'},
+        info:    { border: 'border-blue-700/50',   bg: 'bg-blue-950/90',   text: 'text-blue-300',   icon: 'info',            bar: 'bg-blue-500'  },
+    };
+    const c = configs[type] || configs.info;
+    const duration = 4500;
+
+    const toast = document.createElement('div');
+    toast.className = `pointer-events-auto w-full ${c.bg} border ${c.border} ${c.text} rounded-2xl shadow-2xl overflow-hidden`;
+    toast.style.cssText = 'opacity:0;transform:translateX(32px);transition:opacity 0.25s ease,transform 0.25s ease';
+    toast.innerHTML = `
+        <div class="flex items-start gap-3 px-4 py-3.5">
+            <i data-lucide="${c.icon}" class="w-4 h-4 mt-0.5 shrink-0"></i>
+            <p class="text-sm font-medium leading-snug flex-1">${msg}</p>
+            <button onclick="this.closest('div[class*=rounded-2xl]').remove()"
+                    class="text-current opacity-50 hover:opacity-100 transition shrink-0 -mt-0.5">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+        <div class="toast-bar h-0.5 ${c.bar}" style="width:100%;transition:width ${duration}ms linear"></div>`;
+
+    stack.appendChild(toast);
+    lucide.createIcons();
+
+    // Animação de entrada
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(0)';
+            // Barra de progresso
+            const bar = toast.querySelector('.toast-bar');
+            if (bar) bar.style.width = '0%';
+        });
+    });
+
+    // Auto-remover
+    const timer = setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(32px)';
+        setTimeout(() => toast.remove(), 280);
+    }, duration);
+
+    // Cancelar se o utilizador fechar manualmente
+    toast.querySelector('button').addEventListener('click', () => clearTimeout(timer));
+}
+
+/* ══════════════════════════════ TEMP HELPER ══════════════════════════════ */
+function tempClass(t) {
+    const n = parseFloat(t);
+    if (n <= -60) return 'temp-ultra';
+    if (n <= -20) return 'temp-deep';
+    if (n < 10)   return 'temp-normal';
+    return 'temp-room';
+}
+
+/* ══════════════════════════════ CAT HELPERS ══════════════════════════════ */
+const CAT_ICON  = { cacifo:'box', gaveta:'layers', caixa:'package', rack:'grid-2x2', slot:'circle-dot' };
+const CAT_COLOR = { cacifo:'text-blue-400', gaveta:'text-purple-400', caixa:'text-yellow-400', rack:'text-green-400', slot:'text-pink-400' };
+function catIcon(c)  { return CAT_ICON[c]  || 'archive'; }
+function catColor(c) { return CAT_COLOR[c] || 'text-gray-400'; }
+
+/* ══════════════════════════════ OCCUPANCY BAR ══════════════════════════════ */
+function occBar(count, capacity = 10) {
+    const pct = Math.min(100, Math.round((count / capacity) * 100));
+    const color = pct >= 90 ? '#ef4444' : pct >= 60 ? '#f59e0b' : '#4ade80';
+    return `
+    <div class="flex items-center gap-2 mt-1.5">
+        <div class="occ-bar-bg flex-1">
+            <div class="occ-bar-fill" style="width:${pct}%;background:${color}"></div>
+        </div>
+        <span class="text-[10px] font-mono text-gray-500">${count} amostras</span>
+    </div>`;
+}
+
+/* ══════════════════════════════ LOAD FREEZERS ══════════════════════════════ */
+async function loadFreezers() {
+    const el = document.getElementById('freezerList');
+    el.innerHTML = '<div class="skeleton h-20 rounded-xl"></div><div class="skeleton h-20 rounded-xl mt-3 opacity-75"></div><div class="skeleton h-20 rounded-xl mt-3 opacity-50"></div>';
+    try {
+        const res  = await call.get('/freezers');
+        const data = await res.json();
+        const list = data.data || data;
+
+        // KPIs
+        document.getElementById('kpiFreezers').textContent = list.length;
+        const temps = list.map(f => parseFloat(f.temperature)).filter(t => !isNaN(t));
+        document.getElementById('kpiAvgTemp').textContent = temps.length
+            ? (temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(1)+'°C' : '—';
+
+        if (!list.length) {
+            el.innerHTML = '<p class="text-center text-gray-600 text-sm py-12">Nenhuma geleira registada.<br>Clique em <strong class="text-gray-500">Nova Geleira</strong> para começar.</p>';
+            return;
+        }
+
+        el.innerHTML = list.map(f => {
+            const typeLabel  = f.type === 'processada' ? 'Processada' : 'Não Processada';
+            const typeCls    = f.type === 'processada' ? 'bg-green-900/40 text-green-400 border-green-800/40' : 'bg-yellow-900/40 text-yellow-400 border-yellow-800/40';
+            const activeCls  = f.is_active ? '' : 'opacity-60';
+            const statusDot  = f.is_active
+                ? '<span class="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0"></span>'
+                : '<span class="w-1.5 h-1.5 rounded-full bg-gray-500 shrink-0"></span>';
+            const isSelected = selectedFreezer && selectedFreezer.id === f.id;
+            return `
+            <div class="freezer-row border border-gray-700/40 rounded-xl p-4 ${isSelected?'selected':''} ${activeCls}" onclick="selectFreezer(${JSON.stringify(f).replace(/"/g,'&quot;')})">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="bg-cyan-500/10 p-2 rounded-lg shrink-0">
+                            <i data-lucide="snowflake" class="w-4 h-4 text-cyan-400"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                ${statusDot}
+                                <p class="font-semibold text-white text-sm truncate">${f.name}</p>
+                            </div>
+                            <p class="text-[11px] font-mono text-gray-500 truncate">${f.code} · ${f.location}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="font-mono font-bold text-xs ${tempClass(f.temperature)}">${f.temperature}°C</span>
+                        ${hasPermission('freezers.manage') ? `
+                        <button onclick="event.stopPropagation();openFreezerModal(${JSON.stringify(f).replace(/"/g,'&quot;')})"
+                                class="p-1.5 text-gray-600 hover:text-yellow-400 hover:bg-yellow-900/20 rounded-lg transition" title="Editar">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="event.stopPropagation();askToggle(${f.id},'${f.name.replace(/'/g,"\\'")}',${f.is_active})"
+                                class="p-1.5 text-gray-600 hover:text-yellow-400 hover:bg-yellow-900/20 rounded-lg transition" title="${f.is_active?'Desactivar':'Activar'}">
+                            <i data-lucide="${f.is_active?'toggle-right':'toggle-left'}" class="w-3.5 h-3.5 ${f.is_active?'text-green-400':'text-gray-500'}"></i>
+                        </button>
+                        <button onclick="event.stopPropagation();askDeleteFreezer(${f.id},'${f.name.replace(/'/g,"\\'")}')"
+                                class="p-1.5 text-gray-600 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition" title="Eliminar">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>` : ''}
+                    </div>
+                </div>
+                <div class="mt-2.5 flex items-center gap-2">
+                    <span class="text-[10px] px-2 py-0.5 rounded-full border ${typeCls}">${typeLabel}</span>
+                    ${f.description ? `<span class="text-[10px] text-gray-600 truncate">${f.description}</span>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+        lucide.createIcons();
+    } catch (err) {
+        console.error(err);
+        el.innerHTML = '<p class="text-center text-red-400 text-sm py-8">Erro ao carregar geleiras.</p>';
+    }
+}
+
+/* ══════════════════════════════ SELECT FREEZER ══════════════════════════════ */
+function selectFreezer(f) {
+    selectedFreezer = f;
+    // Enable buttons
+    ['btnAddRoot','btnGenerate'].forEach(id => document.getElementById(id).disabled = false);
+    // Show badge
+    const badge = document.getElementById('selectedFreezerBadge');
+    badge.textContent = f.code;
+    badge.classList.remove('hidden');
+    // Type warning: show what type this freezer accepts
+    const banner = document.getElementById('typeWarningBanner');
+    const txt    = document.getElementById('typeWarningText');
+    if (f.type === 'processada') {
+        txt.textContent = 'Esta geleira é destinada a amostras PROCESSADAS. Amostras não processadas não devem ser colocadas aqui.';
+        banner.classList.remove('hidden');
+    } else if (f.type === 'nao_processada') {
+        txt.textContent = 'Esta geleira é destinada a amostras NÃO PROCESSADAS. Amostras processadas não devem ser colocadas aqui.';
+        banner.classList.remove('hidden');
+    } else {
+        banner.classList.add('hidden');
+    }
+    // Refresh freezer list (highlight selected) + load tree
+    loadFreezers();
+    loadContainerTree(f.id);
+}
+
+/* ══════════════════════════════ CONTAINER TREE ══════════════════════════════ */
+async function loadContainerTree(freezerId) {
+    const el = document.getElementById('containerTree');
+    el.innerHTML = '<div class="skeleton h-10 rounded-xl mb-2"></div><div class="skeleton h-10 rounded-xl mb-2 ml-6 opacity-75"></div><div class="skeleton h-10 rounded-xl ml-12 opacity-50"></div>';
+    try {
+        const res  = await call.get(`/containers?freezer_id=${freezerId}&per_page=500`);
+        const data = await res.json();
+        allContainers = data.data || data;
+
+        // Update KPIs
+        document.getElementById('kpiContainers').textContent = allContainers.length;
+        const totalSamples = allContainers.reduce((s, c) => s + (c.samples_count || 0), 0);
+        document.getElementById('kpiSamples').textContent = totalSamples;
+
+        // Build parent → children map
+        const byParent = {};
+        allContainers.forEach(c => {
+            const pid = c.parent_id || 'root';
+            if (!byParent[pid]) byParent[pid] = [];
+            byParent[pid].push(c);
+        });
+
+        function renderNodes(nodes, level = 0) {
+            if (!nodes || !nodes.length) return '';
+            return nodes.map(c => {
+                const children = byParent[c.id] || [];
+                const sampleCount = c.samples_count || 0;
+                const hasChildren = children.length > 0;
+                return `
+                <div class="${level > 0 ? 'tree-children' : ''} mt-1">
+                    <div class="tree-row flex items-center justify-between py-2 px-2.5 group">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <i data-lucide="${catIcon(c.category)}" class="w-3.5 h-3.5 ${catColor(c.category)} shrink-0"></i>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm text-gray-200 font-medium">${c.name}</span>
+                                    <span class="text-[9px] px-1.5 py-0.5 bg-gray-700/50 text-gray-500 rounded-full uppercase tracking-wide">${c.category}</span>
+                                    ${hasChildren ? `<span class="text-[9px] text-gray-600">${children.length} sub</span>` : ''}
+                                </div>
+                                ${!hasChildren ? occBar(sampleCount, 20) : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0 ml-2">
+                            ${hasPermission('freezers.manage') ? `
+                            <button onclick="openContainerModal(${c.id})" title="Adicionar sub-container"
+                                    class="p-1.5 text-gray-600 hover:text-blue-400 hover:bg-blue-900/20 rounded-lg transition">
+                                <i data-lucide="plus" class="w-3 h-3"></i>
+                            </button>
+                            <button onclick="askDeleteContainer(${c.id},'${c.name.replace(/'/g,"\\'")}',${sampleCount})" title="Eliminar"
+                                    class="p-1.5 text-gray-600 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                            </button>` : ''}
+                        </div>
+                    </div>
+                    ${hasChildren ? renderNodes(children, level + 1) : ''}
+                </div>`;
+            }).join('');
+        }
+
+        const rootNodes = byParent['root'] || [];
+        if (!rootNodes.length) {
+            el.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-16 text-gray-600">
+                <i data-lucide="inbox" class="w-10 h-10 mb-3 text-gray-700"></i>
+                <p class="text-sm text-center">Sem containers.<br>Clique em <strong class="text-gray-500">Adicionar</strong> para criar o primeiro Cacifo.</p>
+            </div>`;
+        } else {
+            el.innerHTML = `<div class="space-y-0.5">${renderNodes(rootNodes)}</div>`;
+        }
+        lucide.createIcons();
+    } catch (err) {
+        console.error(err);
+        el.innerHTML = '<p class="text-center text-red-400 text-sm py-8">Erro ao carregar containers.</p>';
+    }
+}
+
+/* ══════════════════════════════ FREEZER MODAL ══════════════════════════════ */
+function openFreezerModal(f) {
+    document.getElementById('freezer_id').value = '';
+    document.getElementById('formFreezer').reset();
+    document.getElementById('freezerToast').classList.add('hidden');
+    // Reset map state
+    document.getElementById('freezer_lat').value = '';
+    document.getElementById('freezer_lng').value = '';
+    document.getElementById('geoCoords').textContent = 'Clique no mapa para definir o ponto exacto';
+    document.getElementById('geoSearch').value = '';
+    // Collapse map section
+    collapseMapSection();
+
+    if (f) {
+        document.getElementById('freezer_id').value        = f.id;
+        document.getElementById('freezer_name').value      = f.name;
+        document.getElementById('freezer_code').value      = f.code;
+        document.getElementById('freezer_temperature').value = f.temperature;
+        document.getElementById('freezer_type').value      = f.type;
+        document.getElementById('freezer_location').value  = f.location;
+        document.getElementById('freezer_description').value = f.description || '';
+        document.getElementById('modalFreezerTitle').textContent = 'Editar Geleira';
+        document.getElementById('freezerSaveTxt').textContent   = 'Actualizar';
+        // If freezer already has coordinates, show them and expand map
+        if (f.latitude && f.longitude) {
+            document.getElementById('freezer_lat').value = f.latitude;
+            document.getElementById('freezer_lng').value = f.longitude;
+            document.getElementById('mapToggleLabel').textContent = `📍 ${parseFloat(f.latitude).toFixed(5)}, ${parseFloat(f.longitude).toFixed(5)}`;
+            // Auto-expand so the user sees there's a location set
+            setTimeout(() => expandMapSection(f.latitude, f.longitude), 350);
+        }
+    } else {
+        document.getElementById('modalFreezerTitle').textContent = 'Nova Geleira';
+        document.getElementById('freezerSaveTxt').textContent    = 'Guardar Geleira';
+        document.getElementById('mapToggleLabel').textContent    = 'Definir localização no mapa (opcional)';
+    }
+    openModal('modalFreezer');
+}
+
+document.getElementById('formFreezer').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('freezer_id').value;
+    const lat = document.getElementById('freezer_lat').value;
+    const lng = document.getElementById('freezer_lng').value;
+    const payload = {
+        name:        document.getElementById('freezer_name').value.trim(),
+        code:        document.getElementById('freezer_code').value.trim(),
+        temperature: parseFloat(document.getElementById('freezer_temperature').value),
+        type:        document.getElementById('freezer_type').value,
+        location:    document.getElementById('freezer_location').value.trim(),
+        description: document.getElementById('freezer_description').value.trim() || null,
+        latitude:    lat ? parseFloat(lat) : null,
+        longitude:   lng ? parseFloat(lng) : null,
+    };
+    if (!payload.name || !payload.code || isNaN(payload.temperature) || !payload.location) {
+        showToast('freezerToast','error','Preencha todos os campos obrigatórios.'); return;
+    }
+    const btn = document.getElementById('freezerSaveTxt');
+    const orig = btn.textContent;
+    btn.textContent = 'A guardar…';
+    try {
+        const res  = id ? await call.put(`/freezers/${id}`, payload) : await call.post('/freezers', payload);
+        const d    = await res.json();
+        if (!res.ok) { showToast('freezerToast','error', Object.values(d.errors||{})[0]?.[0] || d.message || 'Erro.'); return; }
+        closeModals();
+        notify('success', id ? `Geleira "${payload.name}" actualizada com sucesso.` : `Geleira "${payload.name}" registada com sucesso.`);
+        loadFreezers();
+    } catch { showToast('freezerToast','error','Erro de ligação.'); notify('error','Erro de ligação ao servidor.'); }
+    finally { btn.textContent = orig; }
+});
+
+/* ══════════════════════════════ CONTAINER MODAL ══════════════════════════════ */
+function openContainerModal(parentId) {
+    if (!selectedFreezer) return;
+    document.getElementById('cont_freezer_id').value = selectedFreezer.id;
+    document.getElementById('cont_parent_id').value  = parentId || '';
+    document.getElementById('formContainer').reset();
+    document.getElementById('containerToast').classList.add('hidden');
+
+    const ctx = document.getElementById('containerParentCtx');
+    if (parentId) {
+        const parent = allContainers.find(c => c.id === parentId);
+        document.getElementById('containerParentLabel').textContent = `Sub-container de: ${parent ? parent.name : '#'+parentId}`;
+        ctx.classList.remove('hidden');
+        document.getElementById('modalContainerTitle').textContent = 'Novo Sub-Container';
+    } else {
+        ctx.classList.add('hidden');
+        document.getElementById('modalContainerTitle').textContent = 'Novo Container';
+    }
+    document.getElementById('containerSaveTxt').textContent = 'Guardar';
+    openModal('modalContainer');
+}
+
+document.getElementById('formContainer').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const payload = {
+        freezer_id: parseInt(document.getElementById('cont_freezer_id').value),
+        parent_id:  document.getElementById('cont_parent_id').value || null,
+        name:       document.getElementById('cont_name').value.trim(),
+        category:   document.getElementById('cont_category').value,
+    };
+    if (!payload.name) { showToast('containerToast','error','Indique um nome para o container.'); return; }
+    const btn = document.getElementById('containerSaveTxt');
+    const orig = btn.textContent;
+    btn.textContent = 'A guardar…';
+    try {
+        const res = await call.post('/containers', payload);
+        const d   = await res.json();
+        if (!res.ok) { showToast('containerToast','error', Object.values(d.errors||{})[0]?.[0] || d.message || 'Erro.'); return; }
+        closeModals();
+        notify('success', `Container "${payload.name}" adicionado com sucesso.`);
+        loadContainerTree(selectedFreezer.id);
+    } catch { showToast('containerToast','error','Erro de ligação.'); notify('error','Erro de ligação ao servidor.'); }
+    finally { btn.textContent = orig; }
+});
+
+/* ══════════════════════════════ GENERATE MODAL ══════════════════════════════ */
+function openGenerateModal() {
+    if (!selectedFreezer) return;
+    document.getElementById('formGenerate').reset();
+    document.getElementById('generateToast').classList.add('hidden');
+    document.getElementById('gen_preview').textContent = '';
+
+    // Populate parent select
+    const sel = document.getElementById('gen_parent_select');
+    sel.innerHTML = '<option value="">— Raiz da Geleira —</option>';
+    allContainers.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${'　'.repeat(getDepth(c.id))}${c.name} (${c.category})`;
+        sel.appendChild(opt);
+    });
+    openModal('modalGenerate');
+}
+
+function getDepth(id, depth=0) {
+    const c = allContainers.find(x=>x.id===id);
+    if (!c || !c.parent_id) return depth;
+    return getDepth(c.parent_id, depth+1);
+}
+
+// Live preview
+['gen_prefix','gen_quantity'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        const prefix = document.getElementById('gen_prefix').value || 'Item';
+        const qty    = parseInt(document.getElementById('gen_quantity').value) || 1;
+        const show   = Math.min(qty, 3);
+        const items  = Array.from({length: show}, (_,i) => `${prefix} ${String(i+1).padStart(2,'0')}`);
+        if (qty > 3) items.push('…');
+        document.getElementById('gen_preview').textContent = items.join(', ');
+    });
+});
+
+document.getElementById('formGenerate').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const parentId = document.getElementById('gen_parent_select').value || null;
+    const payload = {
+        parent_id: parentId ? parseInt(parentId) : null,
+        category:  document.getElementById('gen_category').value,
+        prefix:    document.getElementById('gen_prefix').value.trim(),
+        quantity:  parseInt(document.getElementById('gen_quantity').value),
+    };
+    if (!payload.prefix || isNaN(payload.quantity) || payload.quantity < 1) {
+        showToast('generateToast','error','Preencha todos os campos.'); return;
+    }
+    const btn = document.getElementById('genSaveTxt');
+    btn.textContent = 'A gerar…';
+    try {
+        const res = await call.post(`/freezers/${selectedFreezer.id}/generate`, payload);
+        const d   = await res.json();
+        if (!res.ok) { showToast('generateToast','error', d.message || 'Erro ao gerar.'); return; }
+        closeModals();
+        notify('success', `${payload.quantity} container(s) "${payload.prefix}" gerados com sucesso.`);
+        loadContainerTree(selectedFreezer.id);
+    } catch { showToast('generateToast','error','Erro de ligação.'); notify('error','Erro de ligação ao servidor.'); }
+    finally { btn.textContent = 'Gerar'; }
+});
+
+/* ══════════════════════════════ TOGGLE STATUS ══════════════════════════════ */
+function askToggle(id, name, isActive) {
+    toggleAction = async () => {
+        try {
+            const res = await call.patch(`/freezers/${id}/toggle-status`);
+            if (!res.ok) {
+                const d = await res.json();
+                notify('error', d.message || 'Erro ao alterar o estado da geleira.');
+                return;
+            }
+            closeModals();
+            if (selectedFreezer && selectedFreezer.id === id) { selectedFreezer.is_active = !isActive; }
+            notify('success', isActive
+                ? `Geleira "${name}" desactivada com sucesso.`
+                : `Geleira "${name}" reactivada com sucesso.`);
+            loadFreezers();
+        } catch { notify('error', 'Erro de ligação ao servidor.'); }
+    };
+    document.getElementById('toggleMsg').textContent = isActive
+        ? `Desactivar a geleira "${name}"? Ficará indisponível para novas amostras.`
+        : `Reactivar a geleira "${name}"?`;
+    openModal('modalToggle');
+}
+async function confirmToggle() { if (toggleAction) { await toggleAction(); toggleAction = null; } }
+
+/* ══════════════════════════════ DELETE FREEZER ══════════════════════════════ */
+function askDeleteFreezer(id, name) {
+    deleteAction = async () => {
+        try {
+            const res = await call.delete(`/freezers/${id}`);
+            if (!res.ok) {
+                const d = await res.json();
+                notify('error', d.message || 'Erro ao eliminar a geleira.');
+                return;
+            }
+            if (selectedFreezer && selectedFreezer.id === id) {
+                selectedFreezer = null;
+                document.getElementById('containerTree').innerHTML = '<div class="flex flex-col items-center justify-center h-full py-16 text-gray-600"><i data-lucide="mouse-pointer-click" class="w-10 h-10 mb-3 text-gray-700"></i><p class="text-sm">Seleccione uma geleira.</p></div>';
+                document.getElementById('selectedFreezerBadge').classList.add('hidden');
+                document.getElementById('typeWarningBanner').classList.add('hidden');
+                ['btnAddRoot','btnGenerate'].forEach(bid => document.getElementById(bid).disabled = true);
+                lucide.createIcons();
+            }
+            closeModals();
+            notify('warning', `Geleira "${name}" eliminada.`);
+            loadFreezers();
+        } catch { notify('error', 'Erro de ligação ao servidor.'); }
+    };
+    document.getElementById('deleteMsg').textContent = `Eliminar a geleira "${name}" e todos os seus containers?`;
+    document.getElementById('deleteSampleWarning').classList.add('hidden');
+    openModal('modalDelete');
+}
+
+/* ══════════════════════════════ DELETE CONTAINER ══════════════════════════════ */
+function askDeleteContainer(id, name, sampleCount) {
+    deleteAction = async () => {
+        try {
+            const res = await call.delete(`/containers/${id}`);
+            if (!res.ok) {
+                const d = await res.json();
+                notify('error', d.message || 'Erro ao eliminar o container.');
+                return;
+            }
+            closeModals();
+            notify('warning', `Container "${name}" eliminado.`);
+            loadContainerTree(selectedFreezer.id);
+        } catch { notify('error', 'Erro de ligação ao servidor.'); }
+    };
+    document.getElementById('deleteMsg').textContent = `Eliminar o container "${name}" e todos os seus sub-containers?`;
+    const warn = document.getElementById('deleteSampleWarning');
+    if (sampleCount > 0) {
+        document.getElementById('deleteSampleWarnText').textContent =
+            `⚠️ Este container tem ${sampleCount} amostra(s) associada(s). Eliminá-lo tornará essas amostras sem localização definida.`;
+        warn.classList.remove('hidden');
+    } else {
+        warn.classList.add('hidden');
+    }
+    openModal('modalDelete');
+}
+
+async function confirmDelete() { if (deleteAction) { await deleteAction(); deleteAction = null; } }
+
+/* ══════════════════════════ GEOLOCALIZAÇÃO — MAP HELPERS ══════════════════════════ */
+
+function collapseMapSection() {
+    mapExpanded = false;
+    const sec  = document.getElementById('mapSection');
+    const icon = document.getElementById('mapToggleIcon');
+    sec.classList.remove('expanded');
+    sec.classList.add('collapsed');
+    if (icon) icon.style.transform = 'rotate(0deg)';
+}
+
+function expandMapSection(lat, lng) {
+    mapExpanded = true;
+    const sec  = document.getElementById('mapSection');
+    const icon = document.getElementById('mapToggleIcon');
+    sec.classList.remove('collapsed');
+    sec.classList.add('expanded');
+    if (icon) icon.style.transform = 'rotate(180deg)';
+    // Init or refresh Leaflet
+    setTimeout(() => initFreezerMap(lat, lng), 60);
+}
+
+function toggleMapSection() {
+    if (mapExpanded) {
+        collapseMapSection();
+    } else {
+        // Center on Maputo by default; or use stored coords
+        const lat = parseFloat(document.getElementById('freezer_lat').value) || -25.9692;
+        const lng = parseFloat(document.getElementById('freezer_lng').value) ||  32.5732;
+        expandMapSection(lat, lng);
+    }
+}
+
+function initFreezerMap(lat, lng) {
+    // Destroy old instance if exists (needed when modal re-opens)
+    if (freezerMap) { freezerMap.remove(); freezerMap = null; freezerMarker = null; }
+
+    const isDark = document.documentElement.classList.contains('dark');
+    // Tile layer: CartoDB Dark for dark mode, standard OSM for light mode
+    const tileUrl = isDark
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const tileAttr = isDark
+        ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
+        : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+    freezerMap = L.map('freezerMap', { zoomControl: true, attributionControl: true }).setView([lat, lng], 14);
+    L.tileLayer(tileUrl, { attribution: tileAttr, maxZoom: 19, subdomains: 'abcd' }).addTo(freezerMap);
+
+    // Custom cyan pin icon
+    const icon = L.divIcon({
+        className: '',
+        html: `<div style="width:28px;height:28px;background:#06b6d4;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 28],
+    });
+
+    // If we already have coords, place a marker
+    const storedLat = parseFloat(document.getElementById('freezer_lat').value);
+    const storedLng = parseFloat(document.getElementById('freezer_lng').value);
+    if (!isNaN(storedLat) && !isNaN(storedLng)) {
+        freezerMarker = L.marker([storedLat, storedLng], { icon, draggable: true }).addTo(freezerMap);
+        freezerMap.setView([storedLat, storedLng], 15);
+        freezerMarker.on('dragend', e => updateGeoInputs(e.target.getLatLng().lat, e.target.getLatLng().lng));
+    }
+
+    // Click to place/move marker
+    freezerMap.on('click', e => {
+        const { lat, lng } = e.latlng;
+        if (freezerMarker) {
+            freezerMarker.setLatLng([lat, lng]);
+        } else {
+            freezerMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(freezerMap);
+            freezerMarker.on('dragend', ev => updateGeoInputs(ev.target.getLatLng().lat, ev.target.getLatLng().lng));
+        }
+        updateGeoInputs(lat, lng);
+    });
+}
+
+function updateGeoInputs(lat, lng) {
+    document.getElementById('freezer_lat').value = lat.toFixed(7);
+    document.getElementById('freezer_lng').value = lng.toFixed(7);
+    document.getElementById('geoCoords').textContent = `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    document.getElementById('mapToggleLabel').textContent = `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    document.getElementById('geoCoords').style.color = '#4ade80';
+}
+
+function clearGeo() {
+    document.getElementById('freezer_lat').value = '';
+    document.getElementById('freezer_lng').value = '';
+    document.getElementById('geoCoords').textContent = 'Clique no mapa para definir o ponto exacto';
+    document.getElementById('geoCoords').style.color = '';
+    document.getElementById('mapToggleLabel').textContent = 'Definir localização no mapa (opcional)';
+    if (freezerMarker && freezerMap) { freezerMap.removeLayer(freezerMarker); freezerMarker = null; }
+}
+
+async function geocodeSearch() {
+    const q = document.getElementById('geoSearch').value.trim();
+    if (!q) return;
+    const btn = document.querySelector('#mapSection button[onclick="geocodeSearch()"]');
+    if (btn) btn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i>';
+    lucide.createIcons();
+    try {
+        const res  = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, {
+            headers: { 'Accept-Language': 'pt-PT,pt,en' }
+        });
+        const data = await res.json();
+        if (!data.length) { notify('warning', 'Nenhum resultado encontrado para "' + q + '".'); return; }
+        const { lat, lon } = data[0];
+        freezerMap.setView([parseFloat(lat), parseFloat(lon)], 16);
+        // Simulate a click to place the marker
+        const icon = L.divIcon({
+            className: '',
+            html: `<div style="width:28px;height:28px;background:#06b6d4;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>`,
+            iconSize: [28, 28], iconAnchor: [14, 28],
+        });
+        if (freezerMarker) { freezerMarker.setLatLng([lat, lon]); }
+        else {
+            freezerMarker = L.marker([lat, lon], { icon, draggable: true }).addTo(freezerMap);
+            freezerMarker.on('dragend', e => updateGeoInputs(e.target.getLatLng().lat, e.target.getLatLng().lng));
+        }
+        updateGeoInputs(parseFloat(lat), parseFloat(lon));
+    } catch { notify('error', 'Erro ao pesquisar endereço.'); }
+    finally {
+        if (btn) { btn.innerHTML = '<i data-lucide="search" class="w-4 h-4"></i>'; lucide.createIcons(); }
+    }
+}
+
+function geolocateMe() {
+    if (!navigator.geolocation) { notify('error', 'Geolocalização não suportada neste browser.'); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        if (!freezerMap) return;
+        freezerMap.setView([lat, lng], 17);
+        const icon = L.divIcon({
+            className: '',
+            html: `<div style="width:28px;height:28px;background:#06b6d4;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>`,
+            iconSize: [28, 28], iconAnchor: [14, 28],
+        });
+        if (freezerMarker) { freezerMarker.setLatLng([lat, lng]); }
+        else {
+            freezerMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(freezerMap);
+            freezerMarker.on('dragend', e => updateGeoInputs(e.target.getLatLng().lat, e.target.getLatLng().lng));
+        }
+        updateGeoInputs(lat, lng);
+        notify('info', 'Localização actual definida no mapa.');
+    }, () => notify('error', 'Não foi possível obter a localização actual.'));
+}
+
+/* ══════════════════════════════ BOOT ══════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+    loadUserInfo();
+    loadFreezers();
+});
+</script>
+</body>
+</html>

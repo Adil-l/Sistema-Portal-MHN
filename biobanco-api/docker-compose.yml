@@ -1,0 +1,91 @@
+# ============================================================
+#  BioBanco MHN — Docker Compose (stack self-contained)
+#  Serviços: db (MariaDB) · app (Laravel PHP-FPM) · nginx · portal
+#  - API + painel admin : http://localhost:8000
+#  - Portal público      : http://localhost:4000
+# ============================================================
+
+services:
+
+  # ── Base de dados (MariaDB) ────────────────────────────────
+  db:
+    image: mariadb:11
+    container_name: biobanco_db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: biobanco
+      MARIADB_USER: biobanco
+      MARIADB_PASSWORD: biobanco_secret
+      MARIADB_ROOT_PASSWORD: root_secret
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - biobanco_net
+
+  # ── Aplicação Laravel (PHP-FPM) ────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    container_name: biobanco_app
+    restart: unless-stopped
+    working_dir: /var/www/biobanco
+    env_file:
+      - .env.docker
+    volumes:
+      - .:/var/www/biobanco
+      - ./storage/app/public:/var/www/biobanco/public/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - biobanco_net
+
+  # ── Nginx (serve API Laravel + painel admin) ───────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: biobanco_nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www/biobanco:ro
+      - ./storage/app/public:/var/www/biobanco/public/storage:ro
+      - ./docker/nginx/biobanco.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app
+    networks:
+      - biobanco_net
+
+  # ── Portal público (PHP vanilla, consome a API) ────────────
+  portal:
+    image: php:8.4-cli-alpine
+    container_name: biobanco_portal
+    restart: unless-stopped
+    working_dir: /var/www/portal
+    command: ["php", "-S", "0.0.0.0:4000", "index.php"]
+    volumes:
+      - ../biobanco:/var/www/portal
+      - ../biobanco/.env.docker:/var/www/portal/.env:ro
+    ports:
+      - "4000:4000"
+    depends_on:
+      - nginx
+    networks:
+      - biobanco_net
+
+networks:
+  biobanco_net:
+    driver: bridge
+
+volumes:
+  db_data:

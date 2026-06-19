@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Utilizadores — Biobanco MHN</title>
+
+    <!-- ── Tema: aplicar ANTES do Tailwind para evitar flash branco/escuro ── -->
+    <script>
+        (function () {
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>tailwind.config = { darkMode: 'class', theme: { extend: { colors: { uem: { green: '#009739', yellow: '#FFD100', red: '#E4002B', blue: '#005A87' }, dark: { bg: '#0f172a', card: '#1e293b', text: '#f1f5f9', muted: '#94a3b8' } }, fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['Roboto Mono', 'monospace'] } } } }</script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+
+        body { font-family: 'Inter', sans-serif; }
+
+        ::-webkit-scrollbar { width: 6px }
+        ::-webkit-scrollbar-track { background: transparent }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px }
+
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #009739 !important;
+            box-shadow: 0 0 0 2px rgba(0, 151, 57, 0.2)
+        }
+
+        .field {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #f1f5f9;
+            border-radius: 0.75rem;
+            padding: 0.75rem 0.875rem;
+            font-size: 0.875rem;
+            width: 100%;
+            transition: border-color 0.2s
+        }
+        .field::placeholder { color: #475569 }
+
+        .modal-overlay { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(6px) }
+        .modal-open { display: flex !important }
+
+        .skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 0.5rem
+        }
+        @keyframes shimmer { 0% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
+
+        tbody tr:hover { background: rgba(255, 255, 255, 0.03) }
+        .avatar { display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.75rem; border-radius: 9999px; }
+
+        /* ── Checkboxes de permissões ── */
+        .perm-checkbox { accent-color: #009739; width: 0.875rem; height: 0.875rem; cursor: pointer; flex-shrink: 0; margin-top: 0.1rem; }
+        .perm-item { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
+        .perm-item label { font-size: 0.8rem; color: #94a3b8; cursor: pointer; line-height: 1.3; }
+        .perm-item label span { display: block; font-size: 0.6rem; color: #475569; font-family: 'Roboto Mono', monospace; margin-top: 0.1rem; }
+        .perm-group-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.375rem; padding-bottom: 0.25rem; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        /* Destaque grupo Portal Website */
+        .website-group { border-color: rgba(0,151,57,0.25) !important; background: rgba(0,151,57,0.05) !important; }
+        .website-group .perm-group-label { color: #22c55e !important; border-bottom-color: rgba(0,151,57,0.2) !important; }
+    </style>
+    <link rel="stylesheet" href="theme.css">
+</head>
+
+<body data-page="users" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white bg-grid">
+    <div class="flex h-full">
+
+        <!-- ══ SIDEBAR — injectada pelo sidebar.js ══ -->
+        <div id="sidebar-container"></div>
+
+        <!-- MAIN -->
+        <div class="flex-1 flex flex-col h-full overflow-hidden">
+            <header class="app-topbar bg-dark-card border-b border-gray-700/50 h-16 px-6 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="app-topbar-icon text-blue-400">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                    </div>
+                    <div class="app-topbar-copy min-w-0">
+                        <p class="text-[11px] uppercase tracking-[0.24em] text-blue-300 font-bold">Administração</p>
+                        <div class="flex items-center gap-2">
+                            <h2 class="font-bold text-white text-base leading-tight">Gestão de Utilizadores</h2>
+                            <span class="text-[10px] bg-uem-red/20 border border-uem-red/30 text-uem-red px-2 py-0.5 rounded-full font-bold">ADMIN</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="openUserModal()"
+                        class="flex items-center gap-2 bg-blue-900/30 border border-blue-700/40 text-blue-400 hover:bg-blue-900/50 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i> Novo Utilizador
+                    </button>
+                    <div class="app-topbar-user cursor-pointer" onclick="window.location='configuracoes.html'">
+                        <div class="text-right hidden sm:block">
+                            <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                            <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                        </div>
+                        <div class="w-9 h-9 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-sm"
+                            id="headerUserInitials">?</div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="app-main flex-1 overflow-y-auto p-6 space-y-5 fade-in">
+                <!-- Acesso negado (não-admin) -->
+                <div id="accessDenied" class="hidden bg-red-950/30 border border-red-900/40 rounded-2xl p-8 text-center">
+                    <i data-lucide="shield-alert" class="w-12 h-12 text-red-400 mx-auto mb-3"></i>
+                    <h3 class="font-bold text-white text-lg">Acesso Restrito</h3>
+                    <p class="text-gray-400 text-sm mt-1">Esta secção é apenas para Administradores.</p>
+                    <a href="dashboard.html"
+                        class="inline-block mt-4 px-5 py-2.5 bg-gray-700 text-gray-300 rounded-xl text-sm font-semibold hover:bg-gray-600 transition">
+                        Voltar ao Dashboard
+                    </a>
+                </div>
+
+                <!-- Conteúdo (admin only) -->
+                <div id="adminContent" class="space-y-6">
+                    <div class="app-page-hero">
+                        <div class="max-w-3xl">
+                            <p class="text-[11px] uppercase tracking-[0.24em] text-blue-300 font-bold">Administração</p>
+                            <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Perfis, permissões e acesso por aba</h3>
+                            <p class="text-sm text-gray-500 mt-1">Organize utilizadores, ajuste permissões sem criar novos tipos de conta e mantenha a gestão administrativa com leitura mais clara.</p>
+                            <div class="flex flex-wrap gap-2 mt-4">
+                                <span class="app-hero-meta text-xs font-mono">
+                                    <i data-lucide="shield-check" class="w-4 h-4 text-blue-300"></i>
+                                    <span>Perfis, permissões e validade numa vista</span>
+                                </span>
+                                <span class="app-hero-meta text-xs font-mono">
+                                    <i data-lucide="layout-panel-top" class="w-4 h-4 text-blue-300"></i>
+                                    <span>Acesso por aba sem criar perfis novos</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toolbar -->
+                    <div class="app-toolbar-card p-4 flex flex-col sm:flex-row gap-3">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"></i>
+                            <input type="text" id="searchInput" placeholder="Pesquisar utilizadores..."
+                                class="field pl-9 py-2.5" oninput="debounceSearch()">
+                        </div>
+                        <select id="filterProfile" onchange="loadUsers()" class="field py-2.5 w-44 bg-dark-bg">
+                            <option value="">Todos os perfis</option>
+                            <option value="Administrador">Administrador</option>
+                            <option value="Técnico">Técnico</option>
+                            <option value="Investigador">Investigador</option>
+                            <option value="Visitante">Visitante</option>
+                        </select>
+                        <select id="filterActive" onchange="loadUsers()" class="field py-2.5 w-36 bg-dark-bg">
+                            <option value="">Todos</option>
+                            <option value="1">Activos</option>
+                            <option value="0">Inactivos</option>
+                        </select>
+                    </div>
+
+                    <!-- Tabela -->
+                    <div class="bg-dark-card border border-gray-700/50 rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="border-b border-gray-700/50">
+                                        <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Utilizador</th>
+                                        <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Login</th>
+                                        <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Email</th>
+                                        <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Perfil</th>
+                                        <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Estado</th>
+                                        <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Validade</th>
+                                        <th class="text-right px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">Acções</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTable" class="divide-y divide-gray-700/30">
+                                    <tr><td colspan="7" class="px-4 py-8"><div class="skeleton h-6 w-full"></div></td></tr>
+                                    <tr><td colspan="7" class="px-4 py-2"><div class="skeleton h-6 w-full"></div></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="px-6 py-4 border-t border-gray-700/50 flex items-center justify-between">
+                            <button onclick="changePage(-1)" id="btnPrev"
+                                class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                                disabled>
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i> Anterior
+                            </button>
+                            <span class="text-xs text-gray-500 font-mono" id="pageInfo">Pág. 1</span>
+                            <button onclick="changePage(1)" id="btnNext"
+                                class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                                Próxima <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div><!-- /adminContent -->
+            </main>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         MODAL: Criar / Editar Utilizador
+    ══════════════════════════════════════════════════════════ -->
+    <div id="modalUser" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-xl bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="h-1 bg-gradient-to-r from-uem-green via-uem-yellow to-uem-red shrink-0"></div>
+            <div class="app-modal-body">
+                <div class="app-modal-header">
+                    <div class="app-modal-copy">
+                        <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-5 h-5 text-blue-400"></i>
+                            <span id="modalTitle">Novo Utilizador</span>
+                        </h3>
+                        <p id="modalSubtitle" class="text-sm text-gray-500 mt-1">Defina dados da conta, validade e permissões por aba num fluxo mais limpo e fácil de rever.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div id="userToast" class="hidden mb-4 p-3.5 rounded-xl text-sm"></div>
+
+                <form id="formUser" novalidate class="space-y-6">
+                    <input type="hidden" id="user_id">
+
+                    <div class="app-modal-section space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Conta</p>
+                                <h4 class="text-sm font-bold text-white mt-1">Dados principais do utilizador</h4>
+                            </div>
+                            <span class="text-[10px] px-2.5 py-1 rounded-full border border-blue-700/30 bg-blue-900/20 text-blue-300 font-semibold">Passo 1</span>
+                        </div>
+
+                        <div class="app-modal-grid">
+                            <div class="app-span-full">
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Nome Completo *</label>
+                                <input type="text" id="user_name" placeholder="Nome Apelido" class="field" required>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Login *</label>
+                                <input type="text" id="user_login" placeholder="nome.apelido" class="field font-mono" required autocomplete="off">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Email *</label>
+                                <input type="email" id="user_email" placeholder="user@mhn.uem.mz" class="field" required>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Perfil *</label>
+                                <select id="user_profile" class="field bg-dark-bg" onchange="onProfileChange()">
+                                    <option value="Técnico">Técnico</option>
+                                    <option value="Investigador">Investigador</option>
+                                    <option value="Administrador">Administrador</option>
+                                    <option value="Visitante">Visitante</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Validade da Conta</label>
+                                <input type="date" id="user_expires_at" class="field">
+                            </div>
+                            <div id="passwordField">
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Senha Inicial *</label>
+                                <input type="password" id="user_password" placeholder="Mínimo 6 caracteres" class="field" autocomplete="new-password">
+                            </div>
+                            <div id="activeField" class="hidden">
+                                <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Estado</label>
+                                <select id="user_is_active" class="field bg-dark-bg">
+                                    <option value="1">Activo</option>
+                                    <option value="0">Inactivo</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="app-modal-section space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div>
+                                <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Permissões</p>
+                                <h4 class="text-sm font-bold text-white mt-1">Acesso por aba e responsabilidade operacional</h4>
+                            </div>
+                            <div class="flex gap-3">
+                                <button type="button" onclick="selectAllPerms(true)"
+                                    class="text-[10px] text-uem-green hover:underline transition">
+                                    Seleccionar tudo
+                                </button>
+                                <span class="text-gray-700 text-[10px]">·</span>
+                                <button type="button" onclick="selectAllPerms(false)"
+                                    class="text-[10px] text-gray-500 hover:underline transition">
+                                    Limpar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="adminPermNote" class="hidden p-3.5 bg-uem-green/10 border border-uem-green/20 rounded-xl flex items-start gap-2">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-uem-green shrink-0 mt-0.5"></i>
+                            <p class="text-xs text-green-400">Administradores têm acesso total. As permissões abaixo continuam visíveis para facilitar revisão, histórico e eventual rebaixamento futuro do perfil.</p>
+                        </div>
+
+                        <div id="permissionsGrid" class="app-perm-grid"></div>
+                    </div>
+
+                    <div class="app-modal-footer">
+                        <button type="button" onclick="closeModal()"
+                            class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">
+                            Cancelar
+                        </button>
+                        <button type="submit"
+                            class="flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-600 text-white py-3 rounded-xl text-sm font-bold transition">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span id="userSaveTxt">Criar Utilizador</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         MODAL: Redefinir Senha
+    ══════════════════════════════════════════════════════════ -->
+    <div id="modalReset" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-md bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="h-1 shrink-0" style="background:#9A7636"></div>
+            <div class="app-modal-body">
+                <div class="app-modal-header">
+                    <div class="app-modal-copy">
+                        <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                            <i data-lucide="key" class="w-5 h-5 text-yellow-400"></i>
+                            Redefinir Senha
+                        </h3>
+                        <p class="text-sm text-gray-500 mt-1">Defina uma nova senha inicial sem reabrir o modal principal do utilizador.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="app-modal-section space-y-4">
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Utilizador</p>
+                        <p class="text-sm text-white font-semibold" id="resetUserName">—</p>
+                    </div>
+                    <div id="resetToast" class="hidden p-3.5 rounded-xl text-sm"></div>
+                    <input type="hidden" id="reset_user_id">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Nova Senha</label>
+                        <input type="password" id="new_password" placeholder="Mínimo 6 caracteres" class="field">
+                    </div>
+                </div>
+
+                <div class="app-modal-footer mt-4">
+                    <button onclick="closeModal()"
+                        class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                    <button onclick="confirmReset()"
+                        class="bg-yellow-700 hover:bg-yellow-600 text-white py-3 rounded-xl text-sm font-bold transition">Redefinir</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         MODAL: Desactivar / Reactivar Utilizador
+    ══════════════════════════════════════════════════════════ -->
+    <div id="modalDelete" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-sm bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="app-modal-body">
+                <div class="app-modal-header">
+                    <div class="app-modal-copy">
+                        <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                            <i data-lucide="user-x" class="w-5 h-5 text-red-400"></i>
+                            <span id="deactivateTitle">Desactivar Utilizador</span>
+                        </h3>
+                        <p class="text-sm text-gray-500 mt-1">Use esta acção para bloquear ou reactivar o acesso sem eliminar o histórico da conta.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="app-modal-section">
+                    <p class="text-sm text-gray-400">
+                        Alterar o estado da conta de <strong class="text-white" id="deleteUserName">—</strong>?
+                    </p>
+                </div>
+
+                <div class="app-modal-footer mt-4">
+                    <button onclick="closeModal()"
+                        class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                    <button onclick="confirmDeactivate()" id="deactivateBtn"
+                        class="bg-uem-red hover:bg-red-700 text-white py-3 rounded-xl text-sm font-bold transition">Desactivar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         MODAL: Logout (necessário para sidebar.js)
+    ══════════════════════════════════════════════════════════ -->
+    <div id="modalLogout" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-sm bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="app-modal-body">
+                <div class="app-modal-header">
+                    <div class="app-modal-copy">
+                        <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                            <i data-lucide="log-out" class="w-5 h-5 text-red-400"></i>
+                            Terminar Sessão
+                        </h3>
+                        <p class="text-sm text-gray-500 mt-1">Encerre a sessão actual com segurança antes de sair do painel administrativo.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="app-modal-section">
+                    <p class="text-sm text-gray-400">Tem a certeza que deseja sair do Biobanco MHN?</p>
+                </div>
+
+                <div class="app-modal-footer mt-4">
+                    <button onclick="closeModal()"
+                        class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                    <button onclick="auth.logout()"
+                        class="bg-red-700 hover:bg-red-600 text-white py-3 rounded-xl text-sm font-bold transition">Sair</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         SCRIPTS — auth.js ANTES de sidebar.js (obrigatório)
+    ══════════════════════════════════════════════════════════ -->
+    <!-- ═══════════════════════════════════ GLOBAL TOAST ═══════════════════════════════════ -->
+    <div id="globalToastContainer" class="fixed top-5 right-5 z-[9999] flex flex-col gap-2 pointer-events-none" style="min-width:280px;max-width:360px"></div>
+
+    <script src="auth.js?v=api-origin-20260520"></script>
+    <script src="sidebar.js?v=api-origin-20260520"></script>
+    <script>
+
+    /* ════════════════════════════════════════
+       PERMISSÕES — definição completa
+       Fonte: INTEGRACAO.md (tabela de permissões)
+    ════════════════════════════════════════ */
+    const PERMISSION_GROUPS = [
+        {
+            label: 'Principal',
+            perms: [
+                { key: 'dashboard.view', label: 'Ver Dashboard' },
+            ]
+        },
+        {
+            label: 'Amostras',
+            perms: [
+                { key: 'samples.view',   label: 'Ver Amostras' },
+                { key: 'samples.create', label: 'Criar Amostras' },
+                { key: 'samples.edit',   label: 'Editar Amostras' },
+                { key: 'samples.delete', label: 'Eliminar Amostras' },
+            ]
+        },
+        {
+            label: 'Geleiras',
+            perms: [
+                { key: 'freezers.view',   label: 'Ver Geleiras' },
+                { key: 'freezers.manage', label: 'Gerir Geleiras' },
+            ]
+        },
+        {
+            label: 'Processamento',
+            perms: [
+                { key: 'processing.view',   label: 'Ver Processamento' },
+                { key: 'processing.create', label: 'Criar Processamentos' },
+            ]
+        },
+        {
+            label: 'Equipamentos',
+            perms: [
+                { key: 'equipment.view',   label: 'Ver Equipamentos' },
+                { key: 'equipment.manage', label: 'Gerir Equipamentos' },
+            ]
+        },
+        {
+            label: 'Problemas',
+            perms: [
+                { key: 'problems.view',   label: 'Ver Problemas' },
+                { key: 'problems.create', label: 'Reportar Problemas' },
+                { key: 'problems.manage', label: 'Gerir Problemas' },
+            ]
+        },
+        {
+            label: 'Portal Website',
+            perms: [
+                { key: 'website.view',         label: 'Ver Website',         desc: 'Acesso de leitura ao módulo website' },
+                { key: 'website.manage',       label: 'Gerir Website',       desc: 'Criar/editar notícias, galeria e artigos' },
+                { key: 'website.inbox.manage', label: 'Gerir Inbox',         desc: 'Ler e responder a pedidos e agendamentos' },
+            ]
+        },
+        {
+            label: 'Relatórios & Contratos',
+            perms: [
+                { key: 'reports.view',     label: 'Ver Relatórios' },
+                { key: 'contracts.view',   label: 'Ver Contratos' },
+                { key: 'contracts.manage', label: 'Gerir Contratos' },
+            ]
+        },
+        {
+            label: 'Administração',
+            perms: [
+                { key: 'users.manage',  label: 'Gerir Utilizadores' },
+                { key: 'settings.view', label: 'Ver Configurações' },
+            ]
+        },
+    ];
+
+    /* ════════════════════════════════════════
+       STATE
+    ════════════════════════════════════════ */
+    let currentPage      = 1;
+    let totalPages       = 1;
+    let deactivateTarget = null;
+    let searchTimer      = null;
+
+    /* ════════════════════════════════════════
+       MODAIS — função genérica
+       sidebar.js chama openModal('modalLogout')
+    ════════════════════════════════════════ */
+    function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('modal-open');
+        lucide.createIcons();
+    }
+
+    function closeModal() {
+        document.querySelectorAll('[id^="modal"]').forEach(m => {
+            m.classList.add('hidden');
+            m.classList.remove('modal-open');
+        });
+    }
+
+    /* ════════════════════════════════════════
+       PAGINAÇÃO / PESQUISA
+    ════════════════════════════════════════ */
+    function changePage(d) {
+        currentPage = Math.max(1, Math.min(totalPages, currentPage + d));
+        loadUsers();
+    }
+
+    function debounceSearch() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { currentPage = 1; loadUsers(); }, 400);
+    }
+
+    /* ════════════════════════════════════════
+       TOAST — dentro do modal (erros de validação)
+    ════════════════════════════════════════ */
+    function showToast(elId, type, msg) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.className = `mb-4 p-3 rounded-xl text-sm ${
+            type === 'success'
+                ? 'bg-green-950/60 border border-green-800/50 text-green-400'
+                : 'bg-red-950/60 border border-red-800/50 text-red-400'
+        }`;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        if (type === 'success') setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    /* ════════════════════════════════════════
+       TOAST GLOBAL — aparece na página após
+       fechar o modal (sucesso / erro CRUD)
+    ════════════════════════════════════════ */
+    function showPageToast(type, msg) {
+        if (window.showAppToast) { window.showAppToast(type, msg); return; }
+
+        const container = document.getElementById('globalToastContainer');
+        if (!container) return;
+
+        const icons = {
+            success: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+            error:   `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+            warning: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+        };
+        const styles = {
+            success: 'bg-green-950/90 border-green-700/60 text-green-300',
+            error:   'bg-red-950/90 border-red-700/60 text-red-300',
+            warning: 'bg-yellow-950/90 border-yellow-700/60 text-yellow-300'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto flex items-start gap-2.5 border rounded-xl px-4 py-3 text-sm shadow-xl ${styles[type] || styles.error}`;
+        toast.style.cssText = 'backdrop-filter:blur(8px); transform:translateX(100%); opacity:0; transition:transform 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.35s ease;';
+        toast.innerHTML = `${icons[type] || icons.error}<span class="flex-1 leading-snug">${msg}</span>
+            <button onclick="this.parentElement.remove()" class="ml-1 opacity-50 hover:opacity-100 transition shrink-0 -mr-1 -mt-0.5 text-lg leading-none">&times;</button>`;
+
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                toast.style.transform = 'translateX(0)';
+                toast.style.opacity   = '1';
+            });
+        });
+
+        const duration = type === 'success' ? 4000 : 6000;
+        setTimeout(() => {
+            toast.style.transform = 'translateX(110%)';
+            toast.style.opacity   = '0';
+            setTimeout(() => toast.remove(), 350);
+        }, duration);
+    }
+
+    /* ════════════════════════════════════════
+       PERMISSÕES — render e helpers
+    ════════════════════════════════════════ */
+
+    /** Injecta os checkboxes no modal (chamado uma vez no DOMContentLoaded) */
+    function renderPermissions() {
+        const grid = document.getElementById('permissionsGrid');
+        grid.innerHTML = PERMISSION_GROUPS.map(group => {
+            const isWebsite = group.label === 'Portal Website';
+            return `
+            <div class="app-perm-card${isWebsite ? ' website-group' : ''}">
+                <p class="perm-group-label">
+                    ${isWebsite ? '🌐 ' : ''}${group.label}
+                </p>
+                ${group.perms.map(p => `
+                    <label class="perm-item" for="perm_${p.key}">
+                        <input type="checkbox"
+                               class="perm-checkbox"
+                               id="perm_${p.key}"
+                               name="permissions"
+                               value="${p.key}">
+                        <span class="text-xs text-gray-400">
+                            ${p.label}
+                            <span>${p.desc || p.key}</span>
+                        </span>
+                    </label>
+                `).join('')}
+            </div>`;
+        }).join('');
+    }
+
+    /** Retorna array com as chaves das permissões marcadas */
+    function getSelectedPermissions() {
+        return [...document.querySelectorAll('input[name="permissions"]:checked')]
+            .map(cb => cb.value);
+    }
+
+    /** Marca/desmarca checkboxes conforme o array recebido */
+    function setSelectedPermissions(perms = []) {
+        document.querySelectorAll('input[name="permissions"]').forEach(cb => {
+            cb.checked = perms.includes(cb.value);
+        });
+    }
+
+    /** Selecciona ou limpa todas as checkboxes */
+    function selectAllPerms(checked) {
+        document.querySelectorAll('input[name="permissions"]').forEach(cb => {
+            cb.checked = checked;
+        });
+    }
+
+    /**
+     * Mostra nota informativa quando o perfil é Administrador.
+     * Não bloqueia os checkboxes — admin pode ter permissões guardadas
+     * para referência ou rebaixamento futuro.
+     */
+    function onProfileChange() {
+        const isAdmin = document.getElementById('user_profile').value === 'Administrador';
+        document.getElementById('adminPermNote').classList.toggle('hidden', !isAdmin);
+    }
+
+    /* ════════════════════════════════════════
+       MODAL: ABRIR PARA CRIAR
+    ════════════════════════════════════════ */
+    function openUserModal() {
+        document.getElementById('user_id').value          = '';
+        document.getElementById('formUser').reset();
+        document.getElementById('modalTitle').textContent  = 'Novo Utilizador';
+        document.getElementById('modalSubtitle').textContent = 'Defina dados da conta, validade e permissões por aba num fluxo mais limpo e fácil de rever.';
+        document.getElementById('userSaveTxt').textContent = 'Criar Utilizador';
+        document.getElementById('passwordField').classList.remove('hidden');
+        document.getElementById('activeField').classList.add('hidden');
+        document.getElementById('userToast').classList.add('hidden');
+        document.getElementById('adminPermNote').classList.add('hidden');
+        setSelectedPermissions([]);
+        onProfileChange();
+        openModal('modalUser');
+    }
+
+    /* ════════════════════════════════════════
+       MODAL: ABRIR PARA EDITAR
+       Faz GET /users/{id} para obter dados +
+       permissões actuais do utilizador.
+    ════════════════════════════════════════ */
+    async function editUser(userId) {
+        // Abrir modal com estado de loading
+        document.getElementById('user_id').value          = userId;
+        document.getElementById('modalTitle').textContent  = 'A carregar…';
+        document.getElementById('modalSubtitle').textContent = 'A carregar os dados actuais da conta e as permissões já atribuídas.';
+        document.getElementById('userSaveTxt').textContent = 'Actualizar';
+        document.getElementById('passwordField').classList.add('hidden');
+        document.getElementById('activeField').classList.remove('hidden');
+        document.getElementById('userToast').classList.add('hidden');
+        document.getElementById('adminPermNote').classList.add('hidden');
+        setSelectedPermissions([]);
+        openModal('modalUser');
+
+        try {
+            // Resposta esperada: { user: {...}, permissions: ['samples.view', ...] }
+            // Conforme UserController::show() que chama $user->getPermissionNames()
+            const res  = await api.get(`/users/${userId}`);
+            const data = await res.json();
+
+            if (!res.ok) {
+                showToast('userToast', 'error', data.message || 'Erro ao carregar utilizador.');
+                return;
+            }
+
+            const u     = data.user || data;
+            const perms = Array.isArray(data.permissions)
+                ? data.permissions
+                : (Array.isArray(u.permissions) ? u.permissions : []);
+
+            // Preencher campos básicos
+            document.getElementById('user_name').value       = u.name       || '';
+            document.getElementById('user_login').value      = u.login      || '';
+            document.getElementById('user_email').value      = u.email      || '';
+            document.getElementById('user_profile').value    = u.profile    || 'Técnico';
+            document.getElementById('user_expires_at').value = u.expires_at ? u.expires_at.split('T')[0] : '';
+            document.getElementById('user_is_active').value  = u.is_active  ? '1' : '0';
+            document.getElementById('user_password').value   = '';
+
+            document.getElementById('modalTitle').textContent = 'Editar Utilizador';
+            document.getElementById('modalSubtitle').textContent = 'Revise dados, validade e permissões sem perder contexto sobre o perfil actual.';
+
+            // Marcar permissões vindas do backend
+            setSelectedPermissions(perms);
+            onProfileChange(); // actualizar nota de admin se necessário
+
+        } catch (err) {
+            console.error('[editUser]', err);
+            showToast('userToast', 'error', 'Erro de ligação ao servidor.');
+        }
+    }
+
+    /* ════════════════════════════════════════
+       FORM: CRIAR / ACTUALIZAR
+       Envia permissions[] conforme UserController
+    ════════════════════════════════════════ */
+    document.getElementById('formUser').addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const id = document.getElementById('user_id').value;
+        const payload = {
+            name:        document.getElementById('user_name').value.trim(),
+            login:       document.getElementById('user_login').value.trim(),
+            email:       document.getElementById('user_email').value.trim(),
+            profile:     document.getElementById('user_profile').value,
+            expires_at:  document.getElementById('user_expires_at').value || null,
+            permissions: getSelectedPermissions(), // array de strings para Spatie
+        };
+
+        if (!id) {
+            // Criação: password obrigatória, is_active = true
+            payload.password  = document.getElementById('user_password').value;
+            payload.is_active = true;
+        } else {
+            // Edição: is_active editável, password opcional
+            payload.is_active = document.getElementById('user_is_active').value === '1';
+            const pw = document.getElementById('user_password').value;
+            if (pw) payload.password = pw;
+        }
+
+        // Validações
+        if (!payload.name || !payload.login || !payload.email) {
+            showToast('userToast', 'error', 'Preencha os campos obrigatórios.');
+            return;
+        }
+        if (!id && (!payload.password || payload.password.length < 6)) {
+            showToast('userToast', 'error', 'A senha deve ter no mínimo 6 caracteres.');
+            return;
+        }
+
+        const btn  = document.getElementById('userSaveTxt');
+        const orig = btn.textContent;
+        btn.textContent = 'A guardar…';
+
+        try {
+            const res = id
+                ? await api.put(`/users/${id}`, payload)
+                : await api.post('/users', payload);
+
+            const d = await res.json();
+            if (!res.ok) {
+                const firstError = d.errors
+                    ? Object.values(d.errors)[0]?.[0]
+                    : (d.message || 'Erro ao guardar.');
+                showToast('userToast', 'error', firstError);
+                return;
+            }
+            const isEdit = !!id;
+            closeModal();
+            showPageToast('success', isEdit ? 'Utilizador actualizado com sucesso.' : 'Utilizador criado com sucesso.');
+            loadUsers();
+        } catch {
+            showToast('userToast', 'error', 'Erro de ligação.');
+        } finally {
+            btn.textContent = orig;
+        }
+    });
+
+    /* ════════════════════════════════════════
+       REDEFINIR SENHA
+       Usa PATCH /users/{id}/password
+       para evitar colisão com o update
+       completo do utilizador.
+    ════════════════════════════════════════ */
+    function openResetModal(id, name) {
+        document.getElementById('reset_user_id').value        = id;
+        document.getElementById('resetUserName').textContent  = name;
+        document.getElementById('new_password').value         = '';
+        document.getElementById('resetToast').classList.add('hidden');
+        openModal('modalReset');
+    }
+
+    async function confirmReset() {
+        const id = document.getElementById('reset_user_id').value;
+        const pw = document.getElementById('new_password').value;
+        if (pw.length < 6) { showToast('resetToast', 'error', 'Mínimo 6 caracteres.'); return; }
+        try {
+            const res = await api.patch(`/users/${id}/password`, { password: pw });
+            const data = await res.json();
+            if (!res.ok) { showToast('resetToast', 'error', data.message || 'Erro ao redefinir.'); return; }
+            closeModal();
+            showPageToast('success', data.message || 'Senha redefinida com sucesso.');
+        } catch { showToast('resetToast', 'error', 'Erro de ligação.'); }
+    }
+
+    /* ════════════════════════════════════════
+       DESACTIVAR / REACTIVAR
+       Usa PATCH /users/{id}/toggle-status
+       (rota correcta no routes/api.php)
+    ════════════════════════════════════════ */
+    function askDeactivate(id, name, isActive) {
+        deactivateTarget = id;
+        document.getElementById('deleteUserName').textContent = name;
+        document.getElementById('deactivateTitle').textContent =
+            isActive ? 'Desactivar Utilizador' : 'Reactivar Utilizador';
+        const btn = document.getElementById('deactivateBtn');
+        btn.textContent  = isActive ? 'Desactivar' : 'Reactivar';
+        btn.className    = `flex-1 ${isActive
+            ? 'bg-uem-red hover:bg-red-700'
+            : 'bg-uem-green hover:bg-green-700'
+        } text-white py-3 rounded-xl text-sm font-bold transition`;
+        openModal('modalDelete');
+    }
+
+    async function confirmDeactivate() {
+        if (!deactivateTarget) return;
+        const actionLabel = document.getElementById('deactivateBtn').textContent.trim();
+        try {
+            const res = await api.patch(`/users/${deactivateTarget}/toggle-status`);
+            if (res && !res.ok) {
+                const d = await res.json();
+                closeModal();
+                showPageToast('error', d.message || 'Erro ao alterar o estado do utilizador.');
+                deactivateTarget = null;
+                return;
+            }
+        } catch {
+            closeModal();
+            showPageToast('error', 'Erro de ligação ao servidor.');
+            deactivateTarget = null;
+            return;
+        }
+        deactivateTarget = null;
+        closeModal();
+        showPageToast('success', `Utilizador ${actionLabel.toLowerCase() === 'desactivar' ? 'desactivado' : 'reactivado'} com sucesso.`);
+        loadUsers();
+    }
+
+    /* ════════════════════════════════════════
+       CARREGAR UTILIZADORES
+    ════════════════════════════════════════ */
+    const PROFILE_COLORS = {
+        Administrador: 'bg-red-900/40 text-red-300 border-red-800/50',
+        Técnico:       'bg-blue-900/40 text-blue-300 border-blue-800/50',
+        Investigador:  'bg-purple-900/40 text-purple-300 border-purple-800/50',
+        Visitante:     'bg-gray-700/40 text-gray-400 border-gray-600/50'
+    };
+    const AVATAR_COLORS = [
+        'bg-uem-green', 'bg-blue-600', 'bg-purple-600',
+        'bg-yellow-600', 'bg-red-600', 'bg-teal-600'
+    ];
+
+    async function loadUsers() {
+        const search  = document.getElementById('searchInput').value.trim();
+        const profile = document.getElementById('filterProfile').value;
+        const active  = document.getElementById('filterActive').value;
+
+        const params = new URLSearchParams({ page: currentPage, per_page: 15 });
+        if (search)        params.set('search',    search);
+        if (profile)       params.set('profile',   profile);
+        if (active !== '') params.set('status', active);
+
+        const tbody = document.getElementById('usersTable');
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-gray-600 text-sm">A carregar…</td></tr>';
+
+        try {
+            const res  = await api.get(`/users?${params}`);
+            const data = await res.json();
+            const rows = data.data || data;
+
+            totalPages = data.last_page || 1;
+            document.getElementById('pageInfo').textContent = `Pág. ${currentPage} / ${totalPages}`;
+            document.getElementById('btnPrev').disabled     = currentPage <= 1;
+            document.getElementById('btnNext').disabled     = currentPage >= totalPages;
+
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center text-gray-600 text-sm">Nenhum utilizador encontrado.</td></tr>';
+                return;
+            }
+
+            const me = auth.getUser();
+            tbody.innerHTML = rows.map(u => {
+                const initials     = u.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+                const avatarBg     = AVATAR_COLORS[u.id % AVATAR_COLORS.length];
+                const profileBadge = PROFILE_COLORS[u.profile] || 'bg-gray-700/40 text-gray-400 border-gray-600/50';
+                const isExpired    = u.expires_at && new Date(u.expires_at) < new Date();
+                const expiryDate   = u.expires_at ? u.expires_at.split('T')[0] : null;
+
+                return `
+                <tr class="transition">
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="avatar w-9 h-9 ${avatarBg} text-white shrink-0">${initials}</div>
+                            <div>
+                                <p class="text-sm font-semibold text-white">${u.name}</p>
+                                <p class="text-xs text-gray-500 font-mono">#${u.id}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-xs font-mono text-gray-300">${u.login}</td>
+                    <td class="px-4 py-3 text-xs text-gray-400">${u.email}</td>
+                    <td class="px-4 py-3">
+                        <span class="text-[10px] px-2 py-0.5 rounded-full border font-bold ${profileBadge}">${u.profile}</span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            u.is_active
+                                ? 'bg-green-900/40 text-green-400 border border-green-800/50'
+                                : 'bg-gray-700/40 text-gray-500 border border-gray-600/50'
+                        }">${u.is_active ? 'Activo' : 'Inactivo'}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs font-mono ${isExpired ? 'text-red-400' : 'text-gray-500'}">
+                        ${expiryDate ? expiryDate + (isExpired ? ' ⚠' : '') : 'Ilimitada'}
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="flex items-center justify-end gap-1">
+                            <button onclick="editUser(${u.id})"
+                                class="p-1.5 text-gray-500 hover:text-yellow-400 hover:bg-yellow-900/20 rounded-lg transition"
+                                title="Editar">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="openResetModal(${u.id}, '${u.name.replace(/'/g, "\\'")}')"
+                                class="p-1.5 text-gray-500 hover:text-blue-400 hover:bg-blue-900/20 rounded-lg transition"
+                                title="Redefinir senha">
+                                <i data-lucide="key" class="w-3.5 h-3.5"></i>
+                            </button>
+                            ${me?.id !== u.id ? `
+                            <button onclick="askDeactivate(${u.id}, '${u.name.replace(/'/g, "\\'")}', ${!!u.is_active})"
+                                class="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition"
+                                title="${u.is_active ? 'Desactivar' : 'Reactivar'}">
+                                <i data-lucide="${u.is_active ? 'user-x' : 'user-check'}" class="w-3.5 h-3.5"></i>
+                            </button>` : ''}
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            lucide.createIcons();
+
+        } catch (err) {
+            console.error('[loadUsers]', err);
+            tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-red-400 text-sm">Erro ao carregar utilizadores.</td></tr>';
+        }
+    }
+
+    /* ════════════════════════════════════════
+       BOOT
+    ════════════════════════════════════════ */
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+        renderPermissions();
+
+        // Fechar ao clicar fora
+        document.querySelectorAll('[id^="modal"]').forEach(m =>
+            m.addEventListener('click', e => { if (e.target === m) closeModal(); })
+        );
+
+        // Admin gate — usa auth.isAdmin() (perfil 'Administrador', com A maiúsculo)
+        // Corrige o bug original que verificava profile !== 'admin' (minúsculo)
+        if (!auth.isAdmin()) {
+            document.getElementById('adminContent').classList.add('hidden');
+            document.getElementById('accessDenied').classList.remove('hidden');
+        } else {
+            loadUsers();
+        }
+    });
+
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processamento — Biobanco MHN</title>
+
+    <!-- Aplicar tema antes do render para evitar flash -->
+    <script>
+        (function(){
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem:  { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body{font-family:'Inter',sans-serif}
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+
+        .fade-in{animation:fadeIn .45s cubic-bezier(.4,0,.2,1) both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+        .nav-item.active{background:rgba(0,151,57,.12);color:#4ade80;border-right:3px solid #4ade80;font-weight:600}
+        .nav-item:not(.active):hover{background:rgba(255,255,255,.05)}
+        .stripe{height:3px;background:linear-gradient(90deg,#009739 33%,#FFD100 33% 66%,#E4002B 66%)}
+
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:.75rem;padding:.625rem .875rem;font-size:.875rem;width:100%;transition:border-color .2s,box-shadow .2s}
+        .field::placeholder{color:#475569}
+        input:focus,.field:focus,select:focus,textarea:focus{outline:none;border-color:#8b5cf6!important;box-shadow:0 0 0 2px rgba(139,92,246,.2)}
+
+        .skeleton{background:linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:.75rem}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+        .modal-overlay{background:rgba(0,0,0,.75);backdrop-filter:blur(8px)}
+        .modal-open{display:flex!important}
+
+        .trow{transition:background .12s}
+        .trow:hover{background:rgba(139,92,246,.04)}
+
+        @keyframes qualGlow{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}
+        .quality-warn{animation:qualGlow 2.5s ease-in-out infinite}
+
+        .kpi-card{transition:transform .2s,box-shadow .2s}
+        .kpi-card:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(0,0,0,.4)}
+
+        .gauge-track{height:4px;background:#1e3a5f;border-radius:2px;overflow:hidden}
+        .gauge-fill{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+
+        /* Tema claro/escuro gerido globalmente por sidebar.js */
+        /* Light mode: estilos específicos desta página */
+        html:not(.dark) .field{background:#f8fafc;border-color:#e2e8f0;color:#1e293b}
+        html:not(.dark) select.field{background:#f8fafc!important}
+        html:not(.dark) .skeleton{background:linear-gradient(90deg,#e2e8f0 25%,#f8fafc 50%,#e2e8f0 75%);background-size:200% 100%}
+        html:not(.dark) .trow:hover{background:rgba(139,92,246,.03)}
+        html:not(.dark) .gauge-track{background:#e2e8f0}
+        html:not(.dark) .modal-overlay{background:rgba(15,23,42,.6)}
+    </style>
+    <link rel="stylesheet" href="theme.css">
+</head>
+
+<body data-page="processing" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-violet-600 selection:text-white bg-grid">
+<div class="flex h-full">
+
+<!-- SIDEBAR -->
+<div id="sidebar-container"></div>
+
+<!-- MAIN -->
+<div class="flex-1 flex flex-col h-full overflow-hidden">
+
+    <!-- HEADER -->
+    <header class="app-topbar bg-dark-card border-b border-gray-700/50 h-16 px-6 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="app-topbar-icon text-violet-400">
+                <i data-lucide="dna" class="w-5 h-5 text-violet-400"></i>
+            </div>
+            <div class="app-topbar-copy min-w-0">
+                <p class="text-[11px] uppercase tracking-[0.24em] text-violet-300 font-bold">Laboratório</p>
+                <h2 class="font-bold text-white text-base leading-tight">Processamento de Extrações</h2>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button onclick="openRegModal()" data-permission="processing.create"
+                    class="flex items-center gap-2 bg-violet-600 hover:bg-violet-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition shadow-lg shadow-violet-900/40">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                Registar Processamento
+            </button>
+            <div class="w-px h-7 bg-gray-700/60"></div>
+            <div class="app-topbar-user flex items-center gap-2.5 cursor-pointer group" onclick="window.location='configuracoes.html'">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-semibold text-white leading-tight group-hover:text-violet-400 transition" id="headerUserName">—</p>
+                    <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                </div>
+                <div class="w-9 h-9 bg-violet-600 rounded-full flex items-center justify-center text-white font-bold text-sm" id="headerUserInitials">?</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main class="app-main flex-1 overflow-y-auto p-6 space-y-5 fade-in">
+
+        <div class="app-page-hero">
+            <div>
+                <p class="text-[11px] uppercase tracking-[0.24em] text-violet-300 font-bold">Laboratório</p>
+                <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Registo técnico de DNA, RNA e proteína</h3>
+                <p class="text-sm text-gray-500 mt-1 max-w-2xl">Concentre os dados de extracção, verifique a qualidade do material e acompanhe o histórico de processamentos numa leitura única.</p>
+            </div>
+            <div class="app-hero-meta text-xs font-mono">
+                <i data-lucide="activity" class="w-4 h-4 text-violet-300"></i>
+                <span>Qualidade, protocolo e histórico no mesmo fluxo</span>
+            </div>
+        </div>
+
+        <!-- KPI CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="statsGrid">
+            <div class="skeleton h-28 rounded-2xl"></div>
+            <div class="skeleton h-28 rounded-2xl"></div>
+            <div class="skeleton h-28 rounded-2xl"></div>
+        </div>
+
+        <!-- QUALITY LEGEND + TOOLBAR -->
+        <div class="bg-dark-card border border-gray-700/50 rounded-2xl px-5 py-3.5 flex flex-wrap items-center gap-4">
+            <div class="flex items-center gap-2 text-xs text-gray-500">
+                <i data-lucide="info" class="w-3.5 h-3.5 text-gray-600 shrink-0"></i>
+                <span class="font-semibold text-gray-400">Padrão A260/A280</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="flex items-center gap-1.5 text-xs"><span class="w-2 h-2 rounded-full bg-green-400"></span><span class="text-gray-400">1.7–2.0 <strong class="text-green-400">Excelente</strong></span></span>
+                <span class="flex items-center gap-1.5 text-xs"><span class="w-2 h-2 rounded-full bg-yellow-400"></span><span class="text-gray-400">1.5–1.69 <strong class="text-yellow-400">Aceitável</strong></span></span>
+                <span class="flex items-center gap-1.5 text-xs"><span class="w-2 h-2 rounded-full bg-red-400"></span><span class="text-gray-400">&lt;1.5 ou &gt;2.0 <strong class="text-red-400">Atenção</strong></span></span>
+            </div>
+            <button onclick="loadProcessingData()" class="ml-auto flex items-center gap-1.5 text-xs text-gray-400 hover:text-white bg-gray-800/50 border border-gray-700/40 px-3 py-1.5 rounded-lg transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refreshIcon"></i> Actualizar
+            </button>
+        </div>
+
+        <!-- HISTORY TABLE -->
+        <div class="bg-dark-card border border-gray-700/50 rounded-2xl overflow-hidden">
+            <!-- Toolbar -->
+            <div class="px-5 py-4 border-b border-gray-700/50 flex flex-col sm:flex-row sm:items-center gap-3">
+                <h3 class="font-bold text-white text-sm flex items-center gap-2 mr-auto">
+                    <i data-lucide="history" class="w-4 h-4 text-violet-400"></i> Histórico de Extrações
+                </h3>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"></i>
+                        <input type="text" id="searchInput" placeholder="Pesquisar..." class="field pl-8 py-2 text-xs w-44" oninput="debounceSearch(this.value)">
+                    </div>
+                    <select id="filterType" onchange="applyFilters()" class="field py-2 text-xs bg-dark-bg w-40">
+                        <option value="">Todos os tipos</option>
+                        <option value="DNA Genómico">DNA Genómico</option>
+                        <option value="DNA Total">DNA Total</option>
+                        <option value="RNA Total">RNA Total</option>
+                        <option value="RNA mensageiro">RNA mensageiro</option>
+                        <option value="Proteína">Proteína</option>
+                    </select>
+                    <select id="filterQuality" onchange="applyFilters()" class="field py-2 text-xs bg-dark-bg w-36">
+                        <option value="">Toda qualidade</option>
+                        <option value="ok">Pureza OK</option>
+                        <option value="warn">Atenção</option>
+                    </select>
+                    <span class="text-[11px] text-gray-600 font-mono whitespace-nowrap"><span id="recordCount">—</span> registos</span>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-700/50">
+                            <th class="th">Data</th>
+                            <th class="th">Cód. Lab</th>
+                            <th class="th">Espécie</th>
+                            <th class="th">Tipo Extracção</th>
+                            <th class="th">Protocolo</th>
+                            <th class="th text-right">Vol (µL)</th>
+                            <th class="th text-right">Conc. (ng/µL)</th>
+                            <th class="th text-center">Ratio 260/280</th>
+                            <th class="th">Técnico</th>
+                            <th class="th text-right">Acções</th>
+                        </tr>
+                    </thead>
+                    <tbody id="processingTable" class="divide-y divide-gray-700/30">
+                        <tr><td colspan="10" class="px-5 py-10">
+                            <div class="space-y-2">
+                                <div class="skeleton h-8 rounded-lg"></div>
+                                <div class="skeleton h-8 rounded-lg opacity-75"></div>
+                                <div class="skeleton h-8 rounded-lg opacity-50"></div>
+                            </div>
+                        </td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-5 py-3.5 border-t border-gray-700/50 flex items-center justify-between">
+                <button onclick="changePage(-1)" id="btnPrev" class="flex items-center gap-1.5 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 text-gray-400 rounded-xl text-xs transition disabled:opacity-30 disabled:cursor-not-allowed" disabled>
+                    <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i> Anterior
+                </button>
+                <span class="text-xs text-gray-600 font-mono" id="pageInfo">—</span>
+                <button onclick="changePage(1)" id="btnNext" class="flex items-center gap-1.5 px-4 py-2 bg-gray-800/50 hover:bg-gray-700/50 text-gray-400 rounded-xl text-xs transition disabled:opacity-30 disabled:cursor-not-allowed">
+                    Próxima <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+
+    </main>
+</div>
+</div>
+
+<!-- MODAL: Registar Processamento -->
+<div id="modalReg" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden">
+        <div style="height:3px;background:#14533A"></div>
+        <div class="p-6">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="bg-violet-500/10 border border-violet-500/20 p-2.5 rounded-xl">
+                        <i data-lucide="dna" class="w-5 h-5 text-violet-400"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white text-base">Registar Extracção</h3>
+                        <p class="text-[11px] text-gray-500">Preencha os dados técnicos da extracção</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modalReg')" class="text-gray-500 hover:text-gray-300 transition p-1.5 hover:bg-gray-700/50 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div id="regToast" class="hidden mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2"></div>
+
+            <form id="regForm" novalidate>
+                <!-- Amostra -->
+                <div class="mb-4">
+                    <label class="lbl">Amostra (Não Processada) *</label>
+                    <select id="reg_sample_id" class="field bg-dark-bg" required>
+                        <option value="">— A carregar amostras... —</option>
+                    </select>
+                    <div id="samplePreview" class="hidden mt-2 p-3 bg-gray-800/50 rounded-xl border border-gray-700/40 flex items-center gap-3">
+                        <i data-lucide="test-tube-2" class="w-4 h-4 text-uem-green shrink-0"></i>
+                        <span class="font-mono text-uem-green font-bold text-xs" id="previewLabCode">—</span>
+                        <span class="text-gray-500 text-xs italic" id="previewSpecies">—</span>
+                    </div>
+                </div>
+
+                <!-- Tipo + Protocolo -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="lbl">Tipo de Extracção *</label>
+                        <select id="reg_extraction_type" class="field bg-dark-bg" required>
+                            <option value="">— Seleccionar —</option>
+                            <option value="DNA Genómico">DNA Genómico</option>
+                            <option value="DNA Total">DNA Total</option>
+                            <option value="RNA Total">RNA Total</option>
+                            <option value="RNA mensageiro">RNA mensageiro (mRNA)</option>
+                            <option value="Proteína">Proteína</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Protocolo *</label>
+                        <select id="reg_protocol" class="field bg-dark-bg" required onchange="toggleOutroProtocolo(this.value)">
+                            <option value="">— Seleccionar —</option>
+                            <option value="Kit Qiagen DNeasy">Kit Qiagen DNeasy</option>
+                            <option value="Kit Qiagen RNeasy">Kit Qiagen RNeasy</option>
+                            <option value="Fenol-Clorofórmio">Fenol-Clorofórmio</option>
+                            <option value="CTAB">CTAB</option>
+                            <option value="Kit Invitrogen">Kit Invitrogen</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                        <div id="outroProtocoloWrap" class="hidden mt-2">
+                            <input type="text" id="reg_protocol_outro" placeholder="Especifique o protocolo utilizado…" class="field" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Technical values -->
+                <div class="mb-4 p-4 bg-gray-800/30 rounded-xl border border-gray-700/30">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-3 flex items-center gap-1.5">
+                        <i data-lucide="activity" class="w-3.5 h-3.5 text-violet-400"></i> Valores Espectrofotométricos
+                    </p>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div>
+                            <label class="lbl">Volume (µL) *</label>
+                            <input type="number" id="reg_volume" min="0" step="0.1" placeholder="50.0" class="field font-mono" required>
+                        </div>
+                        <div>
+                            <label class="lbl">Conc. (ng/µL) *</label>
+                            <input type="number" id="reg_concentration" min="0" step="0.01" placeholder="125.50" class="field font-mono" required>
+                        </div>
+                        <div>
+                            <label class="lbl flex items-center gap-1.5">
+                                Ratio 260/280 *
+                                <span id="ratioQualBadge" class="hidden text-[9px] px-1.5 py-0.5 rounded-full font-bold"></span>
+                            </label>
+                            <input type="number" id="reg_ratio" min="0" step="0.01" placeholder="1.85" class="field font-mono" required oninput="updateRatioBadge()">
+                            <div class="mt-1.5 gauge-track">
+                                <div class="gauge-fill bg-gray-600" id="ratioGauge" style="width:0%"></div>
+                            </div>
+                            <div class="flex justify-between text-[8px] text-gray-700 mt-0.5 font-mono">
+                                <span>0</span><span class="text-yellow-600">1.5</span><span class="text-green-600">1.7–2.0</span><span class="text-red-600">3+</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="mb-5">
+                    <label class="lbl">Notas de Laboratório</label>
+                    <textarea id="reg_notes" rows="3" placeholder="Observações técnicas, condições da extracção, anomalias..." class="field resize-none"></textarea>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex gap-3 pt-4 border-t border-gray-700/30">
+                    <button type="button" onclick="closeModal('modalReg')" class="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 py-2.5 rounded-xl text-sm font-semibold transition">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="regSubmitBtn"
+                            class="flex-1 bg-violet-600 hover:bg-violet-500 text-white py-2.5 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-violet-900/40">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span id="regSubmitTxt">Guardar Extracção</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Notas -->
+<div id="modalNotes" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div style="height:3px;background:#14533A"></div>
+        <div class="p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                    <i data-lucide="file-text" class="w-4 h-4 text-violet-400"></i> Notas de Laboratório
+                </h3>
+                <button onclick="closeModal('modalNotes')" class="text-gray-500 hover:text-gray-300 transition p-1.5 hover:bg-gray-700/50 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="notesHeader" class="mb-4 p-3 bg-gray-800/50 rounded-xl border border-gray-700/40 text-xs"></div>
+            <div class="mb-4">
+                <p class="lbl mb-2">Notas Actuais</p>
+                <div id="notesContent" class="p-3.5 bg-gray-800/30 rounded-xl border border-gray-700/30 text-sm text-gray-300 leading-relaxed min-h-16"></div>
+            </div>
+            <div class="mb-4">
+                <label class="lbl">Editar Notas</label>
+                <textarea id="notesEditArea" rows="4" class="field resize-none"></textarea>
+            </div>
+            <div class="flex gap-3 pt-4 border-t border-gray-700/30">
+                <button onclick="closeModal('modalNotes')" class="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 py-2.5 rounded-xl text-sm font-semibold transition">Fechar</button>
+                <button onclick="saveNotes()" data-permission="processing.create"
+                        class="flex-1 bg-violet-600 hover:bg-violet-500 text-white py-2.5 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                    <i data-lucide="save" class="w-4 h-4"></i> Guardar Notas
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .lbl{display:block;font-size:.625rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#64748b;margin-bottom:.375rem}
+    .th{padding:.75rem 1.25rem;font-size:.625rem;font-weight:700;text-transform:uppercase;letter-spacing:.075em;color:#64748b;white-space:nowrap}
+</style>
+
+<script src="auth.js?v=api-origin-20260520"></script>
+<script src="sidebar.js?v=api-origin-20260520"></script>
+<script>
+/* ══ ALIASES (compatibilidade) ══ */
+function doLogout(){if(typeof auth!=='undefined')auth.logout()}
+
+/* ══ USER ══ */
+function loadUserInfo(){const u=(typeof auth!=='undefined'&&auth.getUser)?auth.getUser():JSON.parse(localStorage.getItem('biobank_user')||'null');if(!u)return;const i=u.name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();document.getElementById('headerUserInitials').textContent=i;document.getElementById('headerUserName').textContent=u.name}
+
+/* ══ API ══ */
+const BASE=(typeof API_BASE!=='undefined'&&API_BASE)?API_BASE:`${window.location.origin}/api`;
+const tkn=()=>localStorage.getItem('biobank_token')||'';
+const http={
+    get:u=>fetch(BASE+u,{headers:{Authorization:'Bearer '+tkn(),Accept:'application/json'}}),
+    post:(u,b)=>fetch(BASE+u,{method:'POST',headers:{Authorization:'Bearer '+tkn(),'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(b)}),
+    put:(u,b)=>fetch(BASE+u,{method:'PUT',headers:{Authorization:'Bearer '+tkn(),'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(b)}),
+};
+const call=(typeof api!=='undefined')?api:http;
+
+/* ══ STATE ══ */
+let allRecords=[],filteredRecs=[],currentPage=1;
+const PER_PAGE=12;
+let searchTerm='',searchTimer=null,currentNotesId=null,samplesCache=[];
+
+/* ══ MODALS ══ */
+function openModal(id){const el=document.getElementById(id);el.classList.remove('hidden');el.classList.add('modal-open');lucide.createIcons()}
+function closeModal(id){const el=document.getElementById(id);el.classList.add('hidden');el.classList.remove('modal-open')}
+document.addEventListener('click',e=>{['modalReg','modalNotes'].forEach(id=>{const el=document.getElementById(id);if(e.target===el)closeModal(id)})});
+
+/* ══ OUTRO PROTOCOLO ══ */
+function toggleOutroProtocolo(val){
+    const wrap=document.getElementById('outroProtocoloWrap');
+    const input=document.getElementById('reg_protocol_outro');
+    if(val==='Outro'){wrap.classList.remove('hidden');input.focus()}
+    else{wrap.classList.add('hidden');input.value=''}
+}
+
+/* ══ RATIO QUALITY ══ */
+function ratioClass(r){const n=parseFloat(r);if(isNaN(n))return'none';if(n>=1.7&&n<=2.0)return'ok';if(n>=1.5)return'warn';return'bad'}
+
+function updateRatioBadge(){
+    const val=parseFloat(document.getElementById('reg_ratio').value);
+    const badge=document.getElementById('ratioQualBadge');
+    const gauge=document.getElementById('ratioGauge');
+    const pct=Math.min(100,Math.round((val/3)*100));
+    gauge.style.width=pct+'%';
+    const q=ratioClass(val);
+    const cfg={
+        ok:  {cls:'bg-green-900/50 text-green-400 border border-green-700/40',txt:'✓ Excelente',gc:'bg-green-500'},
+        warn:{cls:'bg-yellow-900/50 text-yellow-400 border border-yellow-700/40',txt:'⚠ Aceitável',gc:'bg-yellow-500'},
+        bad: {cls:'bg-red-900/50 text-red-400 border border-red-700/40',txt:'✗ Atenção',gc:'bg-red-500'},
+    }[q];
+    if(!cfg){badge.classList.add('hidden');gauge.className='gauge-fill bg-gray-600';return}
+    badge.className=`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${cfg.cls}`;
+    badge.textContent=cfg.txt;
+    badge.classList.remove('hidden');
+    gauge.className=`gauge-fill ${cfg.gc}`;
+}
+
+/* ══ OPEN REG MODAL ══ */
+async function openRegModal(){
+    document.getElementById('regForm').reset();
+    document.getElementById('regToast').classList.add('hidden');
+    document.getElementById('samplePreview').classList.add('hidden');
+    document.getElementById('ratioQualBadge').classList.add('hidden');
+    document.getElementById('ratioGauge').style.width='0%';
+    document.getElementById('ratioGauge').className='gauge-fill bg-gray-600';
+    document.getElementById('outroProtocoloWrap').classList.add('hidden');
+    document.getElementById('reg_protocol_outro').value='';
+    openModal('modalReg');
+    await loadUnprocessedSamples();
+}
+
+async function loadUnprocessedSamples(){
+    const sel=document.getElementById('reg_sample_id');
+    sel.innerHTML='<option value="">— A carregar... —</option>';
+    try{
+        const res=await call.get('/samples?status=nao_processada&per_page=500');
+        const data=await res.json();
+        samplesCache=data.data||data;
+    }catch{
+        samplesCache=[
+            {id:101,lab_code:'LAB-2026-053',species:'Panthera leo'},
+            {id:102,lab_code:'LAB-2026-054',species:'Giraffa camelopardalis'},
+            {id:103,lab_code:'LAB-2026-055',species:'Equus quagga'},
+        ];
+    }
+    sel.innerHTML=`<option value="">— Seleccionar amostra —</option>${samplesCache.map(s=>`<option value="${s.id}" data-lab="${s.lab_code}" data-species="${s.species}">${s.lab_code} — ${s.species}</option>`).join('')}`;
+}
+
+/* ══ FORM SUBMIT ══ */
+document.addEventListener('DOMContentLoaded',()=>{
+    /* Sample preview on change */
+    document.getElementById('reg_sample_id')?.addEventListener('change',function(){
+        const opt=this.options[this.selectedIndex];
+        const prev=document.getElementById('samplePreview');
+        if(!this.value){prev.classList.add('hidden');return}
+        document.getElementById('previewLabCode').textContent=opt.dataset.lab||'—';
+        document.getElementById('previewSpecies').textContent=opt.dataset.species||'—';
+        prev.classList.remove('hidden');
+        lucide.createIcons();
+    });
+
+    /* Submit */
+    document.getElementById('regForm')?.addEventListener('submit',async function(e){
+        e.preventDefault();
+        const payload={
+            sample_id:      document.getElementById('reg_sample_id').value,
+            extraction_type:document.getElementById('reg_extraction_type').value,
+            protocol:       (()=>{const v=document.getElementById('reg_protocol').value;return v==='Outro'?(document.getElementById('reg_protocol_outro').value.trim()||'Outro'):v})(),
+            volume:         parseFloat(document.getElementById('reg_volume').value)||null,
+            concentration:  parseFloat(document.getElementById('reg_concentration').value)||null,
+            ratio_260_280:  parseFloat(document.getElementById('reg_ratio').value)||null,
+            lab_notes:      document.getElementById('reg_notes').value.trim()||null,
+        };
+        if(!payload.sample_id||!payload.extraction_type||!document.getElementById('reg_protocol').value||!payload.protocol||!payload.volume||!payload.concentration||!payload.ratio_260_280){
+            showToast('regToast','error','Preencha todos os campos obrigatórios (*). '+(document.getElementById('reg_protocol').value==='Outro'&&!document.getElementById('reg_protocol_outro').value.trim()?'Especifique o protocolo.':''));return;
+        }
+        const btn=document.getElementById('regSubmitBtn');
+        const txt=document.getElementById('regSubmitTxt');
+        btn.disabled=true;txt.textContent='A registar…';
+        try{
+            const res=await call.post('/processings',payload);
+            const data=await res.json();
+            if(!res.ok){showToast('regToast','error',data.errors?Object.values(data.errors)[0][0]:(data.message||'Erro.'));return}
+            showToast('regToast','success','✓ Extracção registada! Amostra marcada como processada.');
+            setTimeout(()=>{closeModal('modalReg');loadProcessingData()},1800);
+        }catch{
+            /* Demo mode — inject mock record */
+            const opt=document.getElementById('reg_sample_id').options[document.getElementById('reg_sample_id').selectedIndex];
+            allRecords.unshift({
+                id:Date.now(),created_at:new Date().toISOString(),
+                extraction_type:payload.extraction_type,protocol:payload.protocol,
+                volume:payload.volume,concentration:payload.concentration,ratio_260_280:payload.ratio_260_280,
+                lab_notes:payload.lab_notes,
+                sample:{lab_code:opt.dataset.lab||'—',species:opt.dataset.species||'—'},
+                user:{name:document.getElementById('headerUserName').textContent||'Técnico'}
+            });
+            showToast('regToast','success','✓ Extracção registada! (modo demonstração)');
+            setTimeout(()=>{closeModal('modalReg');applyFilters();renderStats({avg_purity:1.84,avg_concentration:142.3,success_rate:87.5})},1800);
+        }finally{btn.disabled=false;txt.textContent='Guardar Extracção'}
+    });
+});
+
+/* ══ LOAD DATA ══ */
+async function loadProcessingData(){
+    document.getElementById('refreshIcon').classList.add('animate-spin');
+    try{
+        const[rs,rd]=await Promise.all([call.get('/processings/stats'),call.get('/processings')]);
+        renderStats(await rs.json());
+        const d=await rd.json();allRecords=d.data||d;applyFilters();
+    }catch{
+        renderStats({avg_purity:1.84,avg_concentration:142.3,success_rate:87.5});
+        allRecords=MOCK_RECORDS;applyFilters();
+    }finally{document.getElementById('refreshIcon').classList.remove('animate-spin')}
+}
+
+/* ══ STATS ══ */
+function renderStats(s){
+    const pur=parseFloat(s.avg_purity)||0,conc=parseFloat(s.avg_concentration)||0,rate=parseFloat(s.success_rate)||0;
+    const pc=pur>=1.7&&pur<=2.0?'text-green-400':'text-yellow-400';
+    const rc=rate>=80?'text-green-400':rate>=60?'text-yellow-400':'text-red-400';
+    const pgc=pur>=1.7&&pur<=2.0?'bg-green-500':'bg-yellow-500';
+    const rgc=rate>=80?'bg-green-500':rate>=60?'bg-yellow-500':'bg-red-500';
+    document.getElementById('statsGrid').innerHTML=`
+        <div class="kpi-card bg-dark-card border border-gray-700/50 rounded-2xl p-5">
+            <div class="flex items-start justify-between mb-3">
+                <div class="bg-violet-500/10 border border-violet-500/20 p-2.5 rounded-xl"><i data-lucide="droplets" class="w-5 h-5 text-violet-400"></i></div>
+                <span class="text-[10px] font-mono text-gray-600 bg-gray-800/60 px-2 py-0.5 rounded-full border border-gray-700/30">A260/A280</span>
+            </div>
+            <p class="text-3xl font-extrabold ${pc} tracking-tight">${pur.toFixed(2)}</p>
+            <p class="text-xs text-gray-500 mt-1.5">Pureza Média</p>
+            <div class="mt-3 gauge-track"><div class="gauge-fill ${pgc}" style="width:${Math.min(100,Math.round((pur/3)*100))}%"></div></div>
+        </div>
+        <div class="kpi-card bg-dark-card border border-gray-700/50 rounded-2xl p-5">
+            <div class="flex items-start justify-between mb-3">
+                <div class="bg-blue-500/10 border border-blue-500/20 p-2.5 rounded-xl"><i data-lucide="beaker" class="w-5 h-5 text-blue-400"></i></div>
+                <span class="text-[10px] font-mono text-gray-600 bg-gray-800/60 px-2 py-0.5 rounded-full border border-gray-700/30">ng/µL</span>
+            </div>
+            <p class="text-3xl font-extrabold text-blue-300 tracking-tight">${conc.toFixed(1)}</p>
+            <p class="text-xs text-gray-500 mt-1.5">Concentração Média</p>
+            <p class="text-[10px] text-gray-600 mt-3 font-mono">Ideal: 50–500 ng/µL</p>
+        </div>
+        <div class="kpi-card bg-dark-card border border-gray-700/50 rounded-2xl p-5">
+            <div class="flex items-start justify-between mb-3">
+                <div class="${rate>=80?'bg-green-500/10 border-green-500/20':'bg-yellow-500/10 border-yellow-500/20'} border p-2.5 rounded-xl"><i data-lucide="shield-check" class="w-5 h-5 ${rc}"></i></div>
+                <span class="text-[10px] font-mono text-gray-600 bg-gray-800/60 px-2 py-0.5 rounded-full border border-gray-700/30">Pureza 1.7–2.0</span>
+            </div>
+            <p class="text-3xl font-extrabold ${rc} tracking-tight">${rate.toFixed(1)}%</p>
+            <p class="text-xs text-gray-500 mt-1.5">Taxa de Sucesso</p>
+            <div class="mt-3 gauge-track"><div class="gauge-fill ${rgc}" style="width:${rate}%"></div></div>
+        </div>`;
+    lucide.createIcons();
+}
+
+/* ══ FILTER / SEARCH ══ */
+function applyFilters(){
+    const type=document.getElementById('filterType').value;
+    const quality=document.getElementById('filterQuality').value;
+    filteredRecs=allRecords.filter(r=>{
+        const matchT=!type||r.extraction_type===type;
+        const q=ratioClass(r.ratio_260_280);
+        const matchQ=!quality||(quality==='ok'&&q==='ok')||(quality==='warn'&&q!=='ok');
+        const txt=`${r.sample?.lab_code||''} ${r.sample?.species||''} ${r.extraction_type||''} ${r.protocol||''} ${r.user?.name||''}`.toLowerCase();
+        return matchT&&matchQ&&(!searchTerm||txt.includes(searchTerm));
+    });
+    currentPage=1;renderTable();
+}
+function debounceSearch(v){clearTimeout(searchTimer);searchTimer=setTimeout(()=>{searchTerm=v.toLowerCase().trim();applyFilters()},350)}
+
+/* ══ RENDER TABLE ══ */
+function renderTable(){
+    const total=filteredRecs.length,pgs=Math.max(1,Math.ceil(total/PER_PAGE));
+    currentPage=Math.min(currentPage,pgs);
+    const slice=filteredRecs.slice((currentPage-1)*PER_PAGE,currentPage*PER_PAGE);
+    document.getElementById('recordCount').textContent=total;
+    document.getElementById('pageInfo').textContent=`Pág. ${currentPage} / ${pgs}`;
+    document.getElementById('btnPrev').disabled=currentPage<=1;
+    document.getElementById('btnNext').disabled=currentPage>=pgs;
+
+    const tbody=document.getElementById('processingTable');
+    if(!slice.length){
+        tbody.innerHTML=`<tr><td colspan="10" class="px-5 py-14 text-center text-gray-600"><i data-lucide="search-x" class="w-8 h-8 mx-auto mb-2 text-gray-700"></i><p class="text-sm">Nenhum registo encontrado.</p></td></tr>`;
+        lucide.createIcons();return;
+    }
+    tbody.innerHTML=slice.map(r=>{
+        const ratio=parseFloat(r.ratio_260_280);
+        const q=ratioClass(ratio);
+        const ratioColor=q==='ok'?'text-green-400':q==='warn'?'text-yellow-400':'text-red-400 quality-warn font-bold';
+        const dot=q==='ok'?'●':q==='warn'?'◆':'▲';
+        const dotC=q==='ok'?'text-green-500':q==='warn'?'text-yellow-500':'text-red-500';
+        const date=r.created_at?new Date(r.created_at).toLocaleDateString('pt-PT'):'—';
+        const tech=r.user?.name||r.technician?.name||'—';
+        const techI=tech!=='—'?tech.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase():'?';
+        const hasN=r.lab_notes&&r.lab_notes.trim().length>0;
+        return`<tr class="trow">
+            <td class="px-5 py-3 text-xs text-gray-500 font-mono whitespace-nowrap">${date}</td>
+            <td class="px-5 py-3 font-mono text-xs text-uem-green font-bold whitespace-nowrap">${r.sample?.lab_code||'—'}</td>
+            <td class="px-5 py-3 text-sm text-gray-300 italic max-w-[160px] truncate" title="${r.sample?.species||''}">${r.sample?.species||'—'}</td>
+            <td class="px-5 py-3"><span class="text-xs px-2.5 py-1 rounded-full bg-violet-900/30 text-violet-300 border border-violet-700/40 whitespace-nowrap">${r.extraction_type||'—'}</span></td>
+            <td class="px-5 py-3 text-xs text-gray-400 max-w-[140px] truncate" title="${r.protocol||''}">${r.protocol||'—'}</td>
+            <td class="px-5 py-3 text-xs font-mono text-gray-300 text-right">${r.volume??'—'}</td>
+            <td class="px-5 py-3 text-xs font-mono text-blue-300 font-semibold text-right">${r.concentration??'—'}</td>
+            <td class="px-5 py-3 text-center">
+                <span class="text-xs font-mono font-bold ${ratioColor}">
+                    <span class="text-[9px] ${dotC} mr-0.5">${dot}</span>${isNaN(ratio)?'—':ratio.toFixed(2)}
+                </span>
+            </td>
+            <td class="px-5 py-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-full bg-violet-500/20 border border-violet-500/30 flex items-center justify-center text-[9px] text-violet-300 font-bold shrink-0">${techI}</div>
+                    <span class="text-xs text-gray-400 truncate max-w-[100px]">${tech}</span>
+                </div>
+            </td>
+            <td class="px-5 py-3 text-right">
+                <button onclick="openNotesModal(${r.id})"
+                        class="p-1.5 rounded-lg transition text-xs flex items-center gap-1 ml-auto border ${hasN?'text-violet-400 hover:text-violet-300 hover:bg-violet-900/20 border-violet-700/30':'text-gray-600 hover:text-gray-400 hover:bg-gray-800/50 border-gray-700/20'}">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                    <span class="text-[10px]">${hasN?'Ver Notas':'Sem Notas'}</span>
+                </button>
+            </td>
+        </tr>`;
+    }).join('');
+    lucide.createIcons();
+}
+
+function changePage(dir){const pgs=Math.max(1,Math.ceil(filteredRecs.length/PER_PAGE));currentPage=Math.max(1,Math.min(pgs,currentPage+dir));renderTable()}
+
+/* ══ NOTES MODAL ══ */
+function openNotesModal(id){
+    const r=allRecords.find(x=>x.id==id);if(!r)return;
+    currentNotesId=id;
+    const date=r.created_at?new Date(r.created_at).toLocaleDateString('pt-PT'):'—';
+    document.getElementById('notesHeader').innerHTML=`
+        <div class="flex flex-wrap gap-3">
+            <div><p class="text-[9px] text-gray-600 uppercase tracking-widest mb-0.5">Amostra</p><p class="font-mono font-bold text-uem-green text-xs">${r.sample?.lab_code||'—'}</p></div>
+            <div><p class="text-[9px] text-gray-600 uppercase tracking-widest mb-0.5">Espécie</p><p class="text-xs text-gray-300 italic">${r.sample?.species||'—'}</p></div>
+            <div><p class="text-[9px] text-gray-600 uppercase tracking-widest mb-0.5">Extracção</p><p class="text-xs text-violet-300">${r.extraction_type||'—'}</p></div>
+            <div><p class="text-[9px] text-gray-600 uppercase tracking-widest mb-0.5">Data</p><p class="text-xs text-gray-400 font-mono">${date}</p></div>
+            <div><p class="text-[9px] text-gray-600 uppercase tracking-widest mb-0.5">Ratio</p><p class="text-xs font-mono font-bold ${ratioClass(r.ratio_260_280)==='ok'?'text-green-400':ratioClass(r.ratio_260_280)==='warn'?'text-yellow-400':'text-red-400'}">${parseFloat(r.ratio_260_280).toFixed(2)}</p></div>
+        </div>`;
+    const notes=r.lab_notes?.trim();
+    document.getElementById('notesContent').innerHTML=notes
+        ?`<p class="text-sm text-gray-300 leading-relaxed whitespace-pre-wrap">${notes}</p>`
+        :`<p class="text-sm text-gray-600 italic">Sem notas registadas.</p>`;
+    document.getElementById('notesEditArea').value=notes||'';
+    openModal('modalNotes');
+}
+
+async function saveNotes(){
+    if(!currentNotesId)return;
+    const notes=document.getElementById('notesEditArea').value.trim();
+    try{await call.put(`/processings/${currentNotesId}`,{lab_notes:notes})}catch{}
+    const idx=allRecords.findIndex(r=>r.id==currentNotesId);
+    if(idx>=0)allRecords[idx].lab_notes=notes;
+    closeModal('modalNotes');renderTable();
+}
+
+/* ══ TOAST ══ */
+function showToast(id,type,msg){
+    const el=document.getElementById(id);
+    el.className=`mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2 ${type==='success'?'bg-green-950/60 border border-green-800/50 text-green-400':'bg-red-950/60 border border-red-800/50 text-red-400'}`;
+    el.innerHTML=`<i data-lucide="${type==='success'?'check-circle':'alert-circle'}" class="w-4 h-4 mt-0.5 shrink-0"></i><span>${msg}</span>`;
+    el.classList.remove('hidden');lucide.createIcons();
+    if(window.showAppToast) window.showAppToast(type,msg);
+    if(type!=='success')setTimeout(()=>el.classList.add('hidden'),6000);
+}
+
+/* ══ MOCK DATA ══ */
+const MOCK_RECORDS=[
+    {id:1,created_at:'2026-02-24T10:45:00Z',extraction_type:'DNA Genómico',protocol:'Kit Qiagen DNeasy',volume:50,concentration:185.4,ratio_260_280:1.87,lab_notes:'Amostra de boa qualidade. Sem contaminação aparente. Armazenada a -20°C.',sample:{lab_code:'LAB-2026-047',species:'Panthera pardus'},user:{name:'Maria Santos'}},
+    {id:2,created_at:'2026-02-23T09:30:00Z',extraction_type:'RNA Total',protocol:'Kit Qiagen RNeasy',volume:30,concentration:98.2,ratio_260_280:1.92,lab_notes:'Extracção bem sucedida. RIN estimado > 8.',sample:{lab_code:'LAB-2026-046',species:'Loxodonta africana'},user:{name:'João Machava'}},
+    {id:3,created_at:'2026-02-22T14:15:00Z',extraction_type:'DNA Genómico',protocol:'Fenol-Clorofórmio',volume:75,concentration:42.1,ratio_260_280:1.54,lab_notes:'Pureza ligeiramente abaixo do ideal. Possível contaminação proteica.',sample:{lab_code:'LAB-2026-045',species:'Hippopotamus amphibius'},user:{name:'Ana Tembe'}},
+    {id:4,created_at:'2026-02-21T11:00:00Z',extraction_type:'DNA Total',protocol:'Kit Qiagen DNeasy',volume:50,concentration:210.8,ratio_260_280:1.79,lab_notes:'',sample:{lab_code:'LAB-2026-044',species:'Crocodylus niloticus'},user:{name:'Maria Santos'}},
+    {id:5,created_at:'2026-02-20T16:20:00Z',extraction_type:'RNA Total',protocol:'Kit Invitrogen',volume:25,concentration:55.3,ratio_260_280:2.05,lab_notes:'Ratio levemente acima do esperado. Repetir nanodrop.',sample:{lab_code:'LAB-2026-043',species:'Varanus niloticus'},user:{name:'João Machava'}},
+    {id:6,created_at:'2026-02-19T08:45:00Z',extraction_type:'DNA Genómico',protocol:'CTAB',volume:100,concentration:320.5,ratio_260_280:1.83,lab_notes:'Extracção de tecido seco. Rendimento excelente.',sample:{lab_code:'LAB-2026-042',species:'Acinonyx jubatus'},user:{name:'Ana Tembe'}},
+    {id:7,created_at:'2026-02-18T13:30:00Z',extraction_type:'Proteína',protocol:'Fenol-Clorofórmio',volume:40,concentration:88.7,ratio_260_280:1.28,lab_notes:'Baixa pureza. Amostrado novamente para confirmação.',sample:{lab_code:'LAB-2026-041',species:'Syncerus caffer'},user:{name:'Maria Santos'}},
+    {id:8,created_at:'2026-02-17T10:00:00Z',extraction_type:'DNA Genómico',protocol:'Kit Qiagen DNeasy',volume:50,concentration:156.2,ratio_260_280:1.76,lab_notes:'',sample:{lab_code:'LAB-2026-040',species:'Lycaon pictus'},user:{name:'João Machava'}},
+];
+
+/* ══ BOOT ══ */
+document.addEventListener('DOMContentLoaded',()=>{
+    lucide.createIcons();loadUserInfo();loadProcessingData();
+});
+</script>
+</body>
+</html>

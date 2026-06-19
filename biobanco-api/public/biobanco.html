@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biobanco MHN - Sistema de Gestão</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        uem: {
+                            green: '#009739',
+                            yellow: '#FFD100',
+                            red: '#E4002B',
+                            blue: '#005A87'
+                        },
+                        dark: { bg: '#0f172a', card: '#1e293b', text: '#f1f5f9', muted: '#94a3b8' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['Roboto Mono', 'monospace'] },
+                    boxShadow: { 'soft': '0 4px 20px -2px rgba(0,0,0,0.1)', 'glow': '0 0 15px rgba(0,151,57,0.3)' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        .sidebar-transition { transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .nav-item.active { background-color: rgba(0,151,57,0.08); color: #009739; font-weight: 600; border-right: 3px solid #009739; }
+        .dark .nav-item.active { background-color: rgba(74,222,128,0.1); color: #4ade80; border-right-color: #4ade80; }
+        .collapsed .nav-text, .collapsed .group-label { display: none; }
+        .collapsed { width: 5rem; }
+        .modal-backdrop { background-color: rgba(15,23,42,0.65); backdrop-filter: blur(8px); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #009739; box-shadow: 0 0 0 2px rgba(0,151,57,0.2); }
+        .skeleton { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+        .dark .skeleton { background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    </style>
+</head>
+
+<body class="bg-gray-50 dark:bg-dark-bg text-gray-800 dark:text-dark-text h-screen overflow-hidden transition-colors duration-300 antialiased selection:bg-uem-green selection:text-white">
+
+<!-- ====== TELA DE LOGIN ====== -->
+<div id="login-screen" class="fixed inset-0 z-[100] bg-gray-50 dark:bg-dark-bg flex flex-col items-center justify-center fade-in">
+    <div class="bg-white dark:bg-dark-card p-12 rounded-[2rem] shadow-soft w-full max-w-md border border-gray-100 dark:border-gray-700 text-center relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-uem-green via-uem-yellow to-uem-red"></div>
+        <div class="text-uem-green flex justify-center mb-6 drop-shadow-lg"><i data-lucide="flask-conical" class="w-24 h-24"></i></div>
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2 tracking-tight">Biobanco MHN</h1>
+        <p class="text-sm text-gray-500 mb-10">Sistema de Gestão Integrada</p>
+        <div id="loginError" class="hidden mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl"></div>
+        <form onsubmit="event.preventDefault(); authModule.login();" class="space-y-6 text-left">
+            <div>
+                <label class="block text-xs font-bold uppercase text-gray-400 mb-2 tracking-wider">Utilizador</label>
+                <div class="relative group">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400 group-focus-within:text-uem-green transition-colors"><i data-lucide="user" class="w-5 h-5"></i></span>
+                    <input type="text" id="loginUser" class="w-full border border-gray-200 dark:border-gray-600 rounded-xl py-4 pl-12 pr-4 text-sm bg-gray-50 dark:bg-gray-800 dark:text-white transition-all" placeholder="admin.mhn">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase text-gray-400 mb-2 tracking-wider">Senha</label>
+                <div class="relative group">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400 group-focus-within:text-uem-green transition-colors"><i data-lucide="lock" class="w-5 h-5"></i></span>
+                    <input type="password" id="loginPass" class="w-full border border-gray-200 dark:border-gray-600 rounded-xl py-4 pl-12 pr-4 text-sm bg-gray-50 dark:bg-gray-800 dark:text-white transition-all" placeholder="••••••••">
+                </div>
+            </div>
+            <button id="loginBtn" class="w-full bg-gradient-to-r from-uem-green to-green-700 hover:to-green-800 text-white font-bold py-4 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 mt-8 text-base tracking-wide flex items-center justify-center gap-2">
+                <span>Entrar no Sistema</span>
+            </button>
+        </form>
+        <p class="mt-10 text-xs text-gray-400">© 2026 UEM - Museu de História Natural</p>
+    </div>
+</div>
+
+<!-- ====== APP CONTAINER ====== -->
+<div id="app-container" class="flex h-full hidden">
+    
+    <!-- SIDEBAR -->
+    <aside class="w-72 bg-white dark:bg-dark-card border-r border-gray-200 dark:border-gray-700 flex flex-col shadow-lg z-20 shrink-0 h-full sidebar-transition" id="sidebar">
+        <div class="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center h-24 transition-all">
+            <div class="flex items-center gap-3 overflow-hidden whitespace-nowrap logo-container">
+                <div class="text-uem-green shrink-0 bg-green-50 dark:bg-green-900/30 p-2.5 rounded-xl"><i data-lucide="flask-conical" class="w-8 h-8"></i></div>
+                <div class="nav-text">
+                    <h1 class="font-bold text-lg leading-tight text-gray-900 dark:text-white tracking-tight">MHN Biobank</h1>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">v10.0 Final</p>
+                </div>
+            </div>
+        </div>
+        
+        <nav class="flex-1 overflow-y-auto py-6 px-4 space-y-1.5 overflow-x-hidden">
+            <button onclick="nav('dashboard')" id="nav-dashboard" class="nav-item active w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Dashboard</span>
+            </button>
+            <div class="pt-6 pb-2 pl-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest group-label">Laboratório</div>
+            <button onclick="nav('amostras')" id="nav-amostras" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="test-tube-2" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Amostras</span>
+            </button>
+            <button onclick="nav('geleiras')" id="nav-geleiras" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="snowflake" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Geleiras</span>
+            </button>
+            <button onclick="nav('processamento')" id="nav-processamento" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="dna" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Processamento</span>
+            </button>
+            <button onclick="nav('equipamento')" id="nav-equipamento" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="microscope" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Equipamento</span>
+            </button>
+            <div class="pt-6 pb-2 pl-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest group-label">Administração</div>
+            <button onclick="nav('relatorios')" id="nav-relatorios" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="file-bar-chart" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Relatórios</span>
+            </button>
+            <!-- Utilizadores - visível apenas para admins -->
+            <button onclick="nav('utilizadores')" id="nav-utilizadores" class="nav-item admin-only w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="users" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Utilizadores</span>
+            </button>
+            <button onclick="nav('configuracoes')" id="nav-configuracoes" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="settings" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Configurações</span>
+            </button>
+            <div class="pt-6 pb-2 pl-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest group-label">Externo</div>
+            <button onclick="window.open('https://mhn.uem.mz', '_blank')" class="nav-item w-full text-left px-4 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition flex items-center gap-3.5 text-sm text-gray-600 dark:text-gray-300">
+                <i data-lucide="globe" class="w-5 h-5 shrink-0"></i> <span class="nav-text font-medium">Website</span>
+            </button>
+        </nav>
+        
+        <div class="p-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30">
+            <button onclick="toggleSidebar()" class="w-full text-left px-3 py-2.5 mb-2 rounded-lg hover:bg-white dark:hover:bg-gray-700 hover:shadow-sm transition flex items-center gap-3 text-gray-500 dark:text-gray-400" title="Minimizar Menu">
+                <i data-lucide="panel-left-close" class="w-5 h-5 shrink-0" id="collapseIcon"></i> <span class="nav-text text-sm">Recolher</span>
+            </button>
+            <button onclick="openModal('modalLogout')" class="w-full bg-white dark:bg-red-900/10 text-uem-red dark:text-red-400 border border-red-100 dark:border-red-900/30 px-3 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-red-50 dark:hover:bg-red-900/30 hover:border-red-200 transition shadow-sm">
+                <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i> <span class="nav-text">Sair</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative bg-gray-50 dark:bg-dark-bg transition-colors duration-300">
+        <!-- HEADER -->
+        <header class="bg-white dark:bg-dark-card border-b border-gray-200 dark:border-gray-700 h-20 px-8 flex justify-between items-center z-10 shrink-0 shadow-sm">
+            <div class="relative w-96 hidden md:block group">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 group-focus-within:text-uem-green transition-colors"><i data-lucide="search" class="w-5 h-5"></i></span>
+                <input type="text" id="globalSearch" placeholder="Omnisearch: Código, Espécie..." class="w-full border border-gray-200 dark:border-gray-600 rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-uem-green bg-gray-50 dark:bg-gray-800 dark:text-white transition-all shadow-inner" oninput="searchModule.debounceSearch(this.value)">
+                <div id="searchResults" class="absolute top-full left-0 right-0 bg-white dark:bg-dark-card rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 mt-1 hidden z-50 max-h-80 overflow-y-auto"></div>
+            </div>
+            <div class="flex items-center gap-5">
+                <div class="flex gap-2">
+                    <button onclick="openModal('modalInfoSystem')" class="p-2.5 text-gray-500 dark:text-gray-400 hover:text-uem-blue hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition"><i data-lucide="help-circle" class="w-5 h-5"></i></button>
+                    <button onclick="openModal('modalNotifications')" class="p-2.5 text-gray-500 dark:text-gray-400 hover:text-uem-blue hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition relative">
+                        <i data-lucide="bell" class="w-5 h-5"></i>
+                        <span class="absolute top-2 right-2 h-2.5 w-2.5 bg-uem-red rounded-full border-2 border-white dark:border-dark-card"></span>
+                    </button>
+                </div>
+                <div class="h-8 w-px bg-gray-200 dark:bg-gray-700 mx-2"></div>
+                <div class="relative group">
+                    <button class="flex items-center gap-3 focus:outline-none p-1 pr-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 transition" onclick="document.getElementById('userDropdown').classList.toggle('hidden')">
+                        <div class="text-right hidden sm:block">
+                            <p class="font-bold text-sm text-gray-800 dark:text-gray-200 leading-tight" id="headerUserName">Carregando...</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400" id="headerUserProfile">—</p>
+                        </div>
+                        <div class="h-11 w-11 bg-uem-green text-white rounded-full flex items-center justify-center font-bold text-sm border-4 border-green-50 dark:border-green-900 shadow-sm" id="headerUserInitials">?</div>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400"></i>
+                    </button>
+                    <div id="userDropdown" class="absolute right-0 mt-3 w-56 bg-white dark:bg-dark-card rounded-xl shadow-xl py-2 border border-gray-100 dark:border-gray-600 hidden z-50">
+                        <div class="px-4 py-2 border-b border-gray-100 dark:border-gray-700 mb-1">
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Conta</p>
+                        </div>
+                        <a href="#" onclick="nav('configuracoes'); document.getElementById('userDropdown').classList.add('hidden')" class="block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2"><i data-lucide="user" class="w-4 h-4"></i> Meu Perfil</a>
+                        <div class="border-t border-gray-100 dark:border-gray-700 my-1"></div>
+                        <a href="#" onclick="openModal('modalLogout')" class="block px-4 py-2.5 text-sm text-uem-red hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-6 md:p-10 relative" id="main-scroll">
+
+            <!-- ====== DASHBOARD ====== -->
+            <section id="dashboard" class="fade-in block">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 class="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Visão Geral</h2>
+                        <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Monitoramento em tempo real do biobanco.</p>
+                    </div>
+                    <span class="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2 bg-white dark:bg-gray-800 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <i data-lucide="calendar" class="w-4 h-4 text-uem-green"></i> <span id="dashboardDate"></span>
+                    </span>
+                </div>
+                <!-- KPIs -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8" id="dashboardKPIs">
+                    <!-- Loaded dynamically -->
+                    <div class="skeleton h-32 rounded-2xl"></div>
+                    <div class="skeleton h-32 rounded-2xl"></div>
+                    <div class="skeleton h-32 rounded-2xl"></div>
+                    <div class="skeleton h-32 rounded-2xl"></div>
+                </div>
+                <div class="space-y-6">
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 w-full">
+                        <h3 class="font-bold text-lg text-gray-800 dark:text-white mb-6 flex items-center gap-2"><i data-lucide="pie-chart" class="w-5 h-5 text-gray-400"></i> Diversidade Taxonómica (Classes)</h3>
+                        <div class="h-80 w-full"><canvas id="taxonomyChart"></canvas></div>
+                    </div>
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 w-full">
+                        <h3 class="font-bold text-lg mb-6 text-gray-800 dark:text-white flex items-center gap-2"><i data-lucide="bell-ring" class="w-5 h-5 text-gray-400"></i> Alertas do Sistema</h3>
+                        <div id="dashboardAlerts" class="space-y-4">
+                            <div class="skeleton h-20 rounded-2xl"></div>
+                        </div>
+                    </div>
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 mt-8">
+                        <div class="flex justify-between items-center mb-8">
+                            <h3 class="font-bold text-lg text-gray-800 dark:text-white flex items-center gap-2"><i data-lucide="activity" class="w-5 h-5 text-gray-400"></i> Registo de Atividades Recentes</h3>
+                            <div class="flex gap-3">
+                                <button onclick="openModal('modalHistoryAll')" class="bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-200 dark:text-white transition">Ver Todo Histórico</button>
+                            </div>
+                        </div>
+                        <div id="dashboardActivity" class="space-y-2">
+                            <div class="skeleton h-12 rounded-xl"></div>
+                            <div class="skeleton h-12 rounded-xl"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== AMOSTRAS ====== -->
+            <section id="amostras" class="fade-in hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3"><i data-lucide="test-tube-2" class="w-6 h-6 text-uem-green"></i> Gestão de Amostras</h2>
+                </div>
+                <div class="flex flex-col gap-8">
+                    <!-- Nova Entrada -->
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                        <h3 class="font-bold text-lg mb-6 border-b border-gray-100 dark:border-gray-700 pb-4 dark:text-white flex gap-2"><i data-lucide="plus-circle" class="w-5 h-5 text-gray-400"></i> Nova Entrada Rápida</h3>
+                        <form id="formNovaAmostra" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" onsubmit="event.preventDefault(); samplesModule.save();">
+                            <!-- Row 1: Códigos + Tipo + Data -->
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Código de Campo *</label>
+                                <input type="text" id="amostra_field_code" placeholder="MHNM-MAM-001" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white font-mono text-sm" required>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Código de Lab *</label>
+                                <input type="text" id="amostra_lab_code" placeholder="LAB-2026-001" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white font-mono text-sm" required>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Tipo de Amostra *</label>
+                                <select id="amostra_type" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm bg-white">
+                                    <option value="Sangue">Sangue</option>
+                                    <option value="Tecido">Tecido</option>
+                                    <option value="Fezes">Fezes</option>
+                                    <option value="Pelo">Pelo</option>
+                                    <option value="Ecto">Ecto</option>
+                                    <option value="Outro">Outro</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Data Coleta</label>
+                                <input type="date" id="amostra_collected_at" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm">
+                            </div>
+                            <!-- Row 2: Dados Biológicos -->
+                            <div class="lg:col-span-2">
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Espécie *</label>
+                                <input type="text" id="amostra_species" placeholder="Nome Científico (ex: Panthera pardus)" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white italic text-sm" required>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Sexo</label>
+                                <select id="amostra_sex" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm bg-white">
+                                    <option value="">— Desconhecido —</option>
+                                    <option value="Macho">Macho</option>
+                                    <option value="Fêmea">Fêmea</option>
+                                    <option value="Indeterminado">Indeterminado</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Classe Etária</label>
+                                <select id="amostra_age" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm bg-white">
+                                    <option value="">— Desconhecida —</option>
+                                    <option value="Juvenil">Juvenil</option>
+                                    <option value="Subadulto">Subadulto</option>
+                                    <option value="Adulto">Adulto</option>
+                                    <option value="Sênior">Sênior</option>
+                                </select>
+                            </div>
+                            <!-- Row 3: Proveniência -->
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Coletor/Fornecedor *</label>
+                                <input type="text" id="amostra_provider" placeholder="Nome do coletor" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm" required>
+                            </div>
+                            <div class="lg:col-span-3">
+                                <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Origem (Localidade) *</label>
+                                <input type="text" id="amostra_origin" placeholder="Província, Distrito, Coordenadas GPS" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm" required>
+                            </div>
+                            <!-- Row 4: Localização no Frio (Cascata Dinâmica) -->
+                            <div class="lg:col-span-4">
+                                <div class="border border-dashed border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-900/10 rounded-xl p-4">
+                                    <h4 class="text-xs font-bold text-uem-blue uppercase mb-3 flex items-center gap-2"><i data-lucide="thermometer-snowflake" class="w-4 h-4"></i> Localização no Frio (Opcional)</h4>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div>
+                                            <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Geleira</label>
+                                            <select id="amostra_freezer_id" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm bg-white" onchange="samplesModule.onFreezerChange(this.value)">
+                                                <option value="">— Selecionar Geleira —</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Cacifo / Gaveta</label>
+                                            <select id="amostra_parent_container_id" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm bg-white" onchange="samplesModule.onParentContainerChange(this.value)" disabled>
+                                                <option value="">— Primeiro selecione geleira —</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="text-xs font-bold text-gray-500 uppercase mb-1 block">Caixa / Slot</label>
+                                            <select id="amostra_container_id" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm bg-white" disabled>
+                                                <option value="">— Primeiro selecione contentor —</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="lg:col-span-4 flex justify-end mt-2">
+                                <button type="submit" id="btnSaveAmostra" class="bg-uem-green text-white font-bold py-3 px-8 rounded-xl hover:bg-green-700 flex justify-center gap-2 transition shadow-lg shadow-green-900/10">
+                                    <i data-lucide="save" class="w-4 h-4"></i> Registar Nova Amostra
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    <!-- Inventário -->
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="font-bold text-lg dark:text-white flex items-center gap-2"><i data-lucide="list" class="w-5 h-5 text-gray-400"></i> Inventário</h3>
+                            <div class="flex gap-2">
+                                <div class="relative">
+                                    <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-gray-400"></i>
+                                    <input type="text" placeholder="Filtrar tabela..." class="border border-gray-200 p-2.5 pl-9 rounded-xl text-sm dark:bg-gray-800 dark:border-gray-600 dark:text-white w-64 shadow-sm" oninput="samplesModule.filter(this.value)">
+                                </div>
+                                <button onclick="samplesModule.fetchAll()" class="bg-white hover:bg-gray-50 dark:bg-gray-800 px-3.5 rounded-xl border border-gray-200 dark:border-gray-600 dark:text-white transition shadow-sm text-gray-600"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+                        <div class="flex-1 overflow-auto rounded-xl border border-gray-100 dark:border-gray-700">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-gray-50 dark:bg-gray-800 font-bold border-b dark:border-gray-700 text-gray-500 dark:text-gray-400 uppercase text-xs tracking-wider">
+                                    <tr><th class="p-4">Código</th><th class="p-4">Espécie</th><th class="p-4">Tipo</th><th class="p-4">Origem</th><th class="p-4">Estado</th><th class="p-4 text-right">Ações</th></tr>
+                                </thead>
+                                <tbody id="samplesTableBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                                    <tr><td colspan="6" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando amostras...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="samplesPagination" class="flex justify-between items-center mt-4 text-sm text-gray-500"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== GELEIRAS ====== -->
+            <section id="geleiras" class="fade-in hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3"><i data-lucide="snowflake" class="w-6 h-6 text-uem-blue"></i> Gestão de Frio</h2>
+                    <button onclick="openModal('modalAddGeleira')" class="bg-uem-blue hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold flex gap-2 transition shadow-lg shadow-blue-900/20 admin-only"><i data-lucide="plus" class="w-4 h-4"></i> Adicionar Geleira</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" id="freezerCards">
+                    <div class="skeleton h-40 rounded-2xl"></div>
+                    <div class="skeleton h-40 rounded-2xl"></div>
+                    <div class="skeleton h-40 rounded-2xl"></div>
+                </div>
+                <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                    <h3 class="font-bold text-lg mb-6 dark:text-white flex items-center gap-2"><i data-lucide="activity" class="w-5 h-5 text-gray-400"></i> Monitoramento em Tempo Real</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left border-collapse">
+                            <thead class="bg-gray-50 dark:bg-gray-800 text-gray-500 font-bold border-b dark:border-gray-700 uppercase text-xs tracking-wider"><tr><th class="p-4 rounded-tl-xl">Código</th><th class="p-4">Nome</th><th class="p-4">Tipo</th><th class="p-4">Localização</th><th class="p-4">Status</th><th class="p-4 rounded-tr-xl text-right">Ação</th></tr></thead>
+                            <tbody id="freezersTableBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                                <tr><td colspan="6" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando geleiras...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== PROCESSAMENTO ====== -->
+            <section id="processamento" class="fade-in hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3"><i data-lucide="dna" class="w-6 h-6 text-purple-600"></i> Laboratório Molecular</h2>
+                </div>
+                <!-- Stats -->
+                <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 mb-8">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-10 text-center divide-y md:divide-y-0 md:divide-x dark:divide-gray-700" id="processStats">
+                        <div class="px-4"><div class="skeleton h-20 rounded-xl"></div></div>
+                        <div class="px-4"><div class="skeleton h-20 rounded-xl"></div></div>
+                        <div class="px-4"><div class="skeleton h-20 rounded-xl"></div></div>
+                    </div>
+                </div>
+                <!-- Form -->
+                <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 mb-8">
+                    <h3 class="font-bold text-lg mb-6 dark:text-white flex items-center gap-2"><i data-lucide="flask-round" class="w-5 h-5 text-gray-400"></i> Novo Processamento</h3>
+                    <form id="formNovoProcessamento" class="grid grid-cols-1 md:grid-cols-3 gap-5 text-sm" onsubmit="event.preventDefault(); processingsModule.save();">
+                        <div class="relative md:col-span-3">
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Amostra * <span class="text-gray-400 font-normal">(pesquisar por código)</span></label>
+                            <div class="relative">
+                                <input type="text" id="proc_sample_search" placeholder="Digitar código ou espécie para filtrar..." class="w-full border p-2.5 pl-9 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" oninput="processingsModule.filterSamples(this.value)">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-gray-400 pointer-events-none"></i>
+                            </div>
+                            <select id="proc_sample_id" size="1" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white mt-1" required>
+                                <option value="">— Selecionar Amostra —</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Tipo Extração</label>
+                            <select id="proc_extraction_type" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white">
+                                <option value="DNA Genómico">DNA Genómico</option><option value="RNA Total">RNA Total</option><option value="DNA Mitocondrial">DNA Mitocondrial</option><option value="Purificação PCR">Purificação PCR</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Protocolo</label>
+                            <select id="proc_protocol" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white">
+                                <option value="Kit Comercial">Kit Comercial</option><option value="Fenol-Clorofórmio">Fenol-Clorofórmio</option><option value="CTAB">CTAB</option><option value="Salting Out">Salting Out</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Volume (µL)</label>
+                            <input type="number" id="proc_volume" placeholder="50" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Conc. (ng/µL)</label>
+                            <input type="number" step="0.1" id="proc_concentration" placeholder="120.5" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Ratio 260/280</label>
+                            <input type="number" step="0.01" id="proc_ratio" placeholder="1.85" class="w-full border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+                        </div>
+                        <div class="col-span-3">
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Notas de Lab</label>
+                            <textarea id="proc_notes" class="w-full border p-3 rounded-xl h-20 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none" placeholder="Observações sobre a qualidade da amostra..."></textarea>
+                        </div>
+                        <div class="col-span-3 text-right mt-2">
+                            <button type="submit" class="bg-purple-600 text-white font-bold py-3 px-6 rounded-xl hover:bg-purple-700 inline-flex items-center gap-2 shadow-lg shadow-purple-900/20 transition hover:-translate-y-0.5"><i data-lucide="check-circle" class="w-5 h-5"></i> Registar Processamento</button>
+                        </div>
+                    </form>
+                </div>
+                <!-- Tabela Histórico -->
+                <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="font-bold text-lg dark:text-white">Histórico de Extrações</h3>
+                        <button onclick="processingsModule.fetchAll()" class="bg-gray-100 dark:bg-gray-700 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 dark:text-white hover:bg-gray-200 transition text-sm"><i data-lucide="refresh-cw" class="w-4 h-4 inline mr-1"></i> Atualizar</button>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-700">
+                        <table class="w-full text-sm text-left whitespace-nowrap">
+                            <thead class="bg-gray-50 dark:bg-gray-800 font-bold border-b dark:border-gray-700 text-gray-500 uppercase text-xs tracking-wider"><tr><th class="p-4">Amostra ID</th><th class="p-4">Data</th><th class="p-4">Extração</th><th class="p-4">Resp.</th><th class="p-4">Conc.</th><th class="p-4">Qual.</th><th class="p-4 text-right">Ação</th></tr></thead>
+                            <tbody id="processingsTableBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                                <tr><td colspan="7" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando processamentos...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== EQUIPAMENTO ====== -->
+            <section id="equipamento" class="fade-in hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3"><i data-lucide="microscope" class="w-6 h-6 text-gray-700 dark:text-white"></i> Gestão de Equipamento</h2>
+                    <button onclick="openModal('modalAddEquip')" class="bg-uem-blue hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold flex gap-2 transition shadow-lg shadow-blue-900/20 admin-only"><i data-lucide="plus" class="w-4 h-4"></i> Adicionar</button>
+                </div>
+                <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead class="bg-gray-50 dark:bg-gray-800 font-bold border-b dark:border-gray-700 text-gray-500 uppercase text-xs tracking-wider"><tr><th class="p-4 rounded-tl-xl">Nome</th><th class="p-4">Tipo</th><th class="p-4">ID Património</th><th class="p-4">Status</th><th class="p-4 rounded-tr-xl text-right">Ação</th></tr></thead>
+                        <tbody id="equipmentTableBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tr><td colspan="5" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando equipamento...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ====== RELATÓRIOS ====== -->
+            <section id="relatorios" class="fade-in hidden">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-3"><i data-lucide="file-bar-chart" class="w-6 h-6 text-gray-700 dark:text-white"></i> Central de Relatórios</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white dark:bg-dark-card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 text-center shadow-sm"><p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Gerados (Mês)</p><p class="text-3xl font-bold text-gray-800 dark:text-white">47</p></div>
+                    <div class="bg-white dark:bg-dark-card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 text-center shadow-sm"><p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Exportações</p><p class="text-3xl font-bold text-gray-800 dark:text-white">12</p></div>
+                    <div class="bg-white dark:bg-dark-card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 text-center shadow-sm"><p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Último Backup</p><p class="text-xl font-bold text-green-600">Hoje 04:00</p></div>
+                    <div class="bg-white dark:bg-dark-card p-5 rounded-2xl border border-gray-200 dark:border-gray-700 text-center shadow-sm"><p class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-2">Sincronização UEM</p><p class="text-xl font-bold text-uem-blue">98%</p></div>
+                </div>
+                <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 mb-8">
+                    <h3 class="font-bold text-lg mb-6 text-gray-800 dark:text-white flex items-center gap-2"><i data-lucide="printer" class="w-5 h-5 text-gray-400"></i> Gerar Novo Relatório</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="space-y-5">
+                            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Tipo</label><select class="w-full border border-gray-300 dark:border-gray-600 rounded-xl p-3 text-sm outline-none bg-white dark:bg-gray-800 dark:text-white"><option>Inventário de Amostras</option><option>Monitoramento de Geleiras</option><option>Estatísticas de Processamento</option></select></div>
+                            <div><label class="block text-xs font-bold text-gray-500 mb-2 uppercase">Formato</label><div class="flex gap-4"><label class="flex items-center gap-2 cursor-pointer text-sm bg-gray-50 dark:bg-gray-700/50 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:text-white"><input type="radio" name="fmt" checked> <i data-lucide="file-text" class="w-4 h-4 text-red-500"></i> PDF</label><label class="flex items-center gap-2 cursor-pointer text-sm bg-gray-50 dark:bg-gray-700/50 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 dark:text-white"><input type="radio" name="fmt"> <i data-lucide="file-code" class="w-4 h-4 text-gray-600"></i> CSV</label></div></div>
+                        </div>
+                        <div class="space-y-5">
+                            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Período</label><select class="w-full border border-gray-300 dark:border-gray-600 rounded-xl p-3 text-sm outline-none bg-white dark:bg-gray-800 dark:text-white"><option>Último Mês</option><option>Último Trimestre</option><option>Anual (2025)</option></select></div>
+                        </div>
+                        <div class="flex flex-col justify-end gap-3">
+                            <button onclick="openModal('modalReportView')" class="w-full h-[100px] bg-white dark:bg-transparent border border-gray-300 dark:border-gray-600 rounded-xl px-7 text-base font-semibold text-gray-700 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800 transition flex items-center justify-center gap-2"><i data-lucide="eye" class="w-5 h-5"></i> Visualizar</button>
+                            <button onclick="showAlert('Download iniciado!', 'success')" class="w-full bg-gray-800 dark:bg-gray-700 text-white font-bold py-3 rounded-xl hover:bg-gray-900 dark:hover:bg-gray-600 transition flex justify-center gap-2 shadow-lg"><i data-lucide="download" class="w-4 h-4"></i> Baixar Relatório</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                    <h3 class="font-bold text-lg mb-4 dark:text-white">Histórico de Relatórios</h3>
+                    <table class="w-full text-sm text-left"><thead class="bg-gray-50 dark:bg-gray-800 text-gray-500 font-bold border-b dark:border-gray-700 uppercase text-xs"><tr><th class="p-3">Data</th><th class="p-3">Tipo</th><th class="p-3">Gerado Por</th><th class="p-3">Formato</th><th class="p-3 text-right">Ação</th></tr></thead><tbody><tr><td class="p-3 dark:text-gray-400">23/01/2026</td><td class="p-3 font-medium dark:text-white">Relatório Anual</td><td class="p-3 dark:text-gray-300">Dr. Carlos M.</td><td class="p-3 text-xs text-gray-500"><span class="bg-red-50 text-red-600 px-2 py-0.5 rounded border border-red-100">PDF</span> 12MB</td><td class="p-3 text-right"><button onclick="showAlert('Download iniciado!', 'success')" class="text-uem-blue hover:underline font-medium">Baixar</button></td></tr></tbody></table>
+                </div>
+            </section>
+
+            <!-- ====== UTILIZADORES ====== -->
+            <section id="utilizadores" class="fade-in hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Gestão de Utilizadores</h2>
+                    <button onclick="openModal('modalAddUser')" class="bg-uem-blue text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md hover:bg-blue-700 transition"><i data-lucide="user-plus" class="w-4 h-4"></i> Adicionar</button>
+                </div>
+                <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead class="bg-gray-50 dark:bg-gray-800 font-bold border-b dark:border-gray-700 text-gray-500 uppercase text-xs"><tr><th class="p-4 rounded-tl-xl">Nome</th><th class="p-4">Login</th><th class="p-4">Perfil</th><th class="p-4">Validade</th><th class="p-4">Status</th><th class="p-4 rounded-tr-xl text-right">Ação</th></tr></thead>
+                        <tbody id="usersTableBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tr><td colspan="6" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando utilizadores...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ====== CONFIGURAÇÕES ====== -->
+            <section id="configuracoes" class="fade-in hidden">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Configurações</h2>
+                <div class="flex flex-col gap-6">
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 w-full">
+                        <h3 class="font-bold text-lg mb-6 dark:text-white flex items-center gap-2"><i data-lucide="user-cog" class="w-5 h-5 text-gray-400"></i> Meu Perfil</h3>
+                        <div class="flex items-center gap-6 mb-8">
+                            <div class="h-20 w-20 bg-uem-green rounded-full flex items-center justify-center text-white text-2xl font-bold border-4 border-green-50 dark:border-green-900 shadow-md" id="profileAvatar">?</div>
+                            <div><p class="font-bold text-xl dark:text-white" id="profileName">—</p><p class="text-gray-500 dark:text-gray-400" id="profileEmail">—</p><span class="inline-block mt-2 bg-gray-100 dark:bg-gray-700 text-xs px-2 py-1 rounded font-mono text-gray-600 dark:text-gray-300" id="profileLogin">—</span></div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                            <button onclick="toggleTheme()" class="bg-gray-800 hover:bg-gray-900 text-white px-5 py-4 rounded-xl font-medium flex justify-center gap-3 transition shadow-lg"><i data-lucide="moon" class="w-5 h-5"></i> Modo Escuro</button>
+                            <button onclick="openModal('modalChangePass')" class="bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-white px-5 py-4 rounded-xl font-medium hover:bg-gray-50 dark:hover:bg-gray-600 transition">Alterar Senha</button>
+                            <button onclick="openModal('modalLogout')" class="border border-red-200 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 text-red-600 px-5 py-4 rounded-xl font-medium transition">Encerrar Sessão</button>
+                        </div>
+                    </div>
+                    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 w-full">
+                        <h3 class="font-bold text-lg mb-6 dark:text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-gray-400"></i> Sistema & Suporte</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <button onclick="showAlert('Backup iniciado...', 'info')" class="bg-uem-blue hover:bg-blue-700 text-white px-5 py-5 rounded-xl font-bold flex justify-center gap-3 shadow-lg shadow-blue-500/20 transition"><i data-lucide="database-backup" class="w-5 h-5"></i> Fazer Backup Agora</button>
+                            <button class="bg-white border border-gray-200 dark:border-gray-600 dark:bg-dark-bg dark:text-white text-gray-700 px-5 py-5 rounded-xl font-bold flex justify-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition"><i data-lucide="message-circle" class="w-5 h-5"></i> Contactar Suporte UEM</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+</div>
+
+<!-- ====== MODAIS ====== -->
+
+<!-- Modal History All -->
+<div id="modalHistoryAll" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-4xl h-[80vh] rounded-2xl shadow-2xl border dark:border-gray-600 flex flex-col fade-in m-4">
+        <div class="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 rounded-t-2xl">
+            <h3 class="font-bold text-xl dark:text-white flex items-center gap-2"><i data-lucide="history" class="w-5 h-5 text-gray-500"></i> Histórico Completo</h3>
+            <button onclick="closeModal('modalHistoryAll')" class="text-gray-400 hover:text-gray-600 transition"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div class="p-6 overflow-y-auto flex-1">
+            <p class="text-gray-500 text-sm">Auditoria de atividades do sistema disponível em versões futuras.</p>
+        </div>
+        <div class="p-6 border-t dark:border-gray-700 text-right bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl">
+            <button onclick="closeModal('modalHistoryAll')" class="bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:text-white px-6 py-2.5 rounded-xl font-bold transition">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Notifications -->
+<div id="modalNotifications" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card p-6 rounded-2xl w-full max-w-md border dark:border-gray-600 shadow-2xl m-4">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-lg dark:text-white flex gap-2"><i data-lucide="bell" class="w-5 h-5"></i> Notificações</h3>
+            <span class="text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full font-bold">2 Novas</span>
+        </div>
+        <ul class="space-y-3 text-sm">
+            <li class="p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 text-red-800 dark:text-red-300 rounded-xl flex items-start gap-3"><i data-lucide="alert-triangle" class="w-5 h-5 shrink-0 mt-0.5"></i><div><span class="font-bold block">Atenção Crítica</span>GL-04 atingiu temperatura limite.</div></li>
+            <li class="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-100 dark:border-yellow-900/30 text-yellow-800 dark:text-yellow-300 rounded-xl flex items-start gap-3"><i data-lucide="clock" class="w-5 h-5 shrink-0 mt-0.5"></i><div><span class="font-bold block">Pendente</span>Lote #45 aguarda processamento.</div></li>
+        </ul>
+        <button onclick="closeModal('modalNotifications')" class="mt-6 w-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-3 rounded-xl font-bold transition">Fechar</button>
+    </div>
+</div>
+
+<!-- Modal View Amostra -->
+<div id="modalViewAmostra" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl w-full max-w-lg border dark:border-gray-600 shadow-2xl m-4">
+        <div class="flex justify-between items-start mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
+            <div><h3 class="font-bold text-xl text-uem-blue">Detalhes da Amostra</h3><p class="text-xs text-gray-500 font-mono mt-1" id="viewAmostraId">—</p></div>
+            <div id="viewAmostraStatus" class="bg-green-100 text-green-800 px-3 py-1 rounded-lg text-xs font-bold border border-green-200">—</div>
+        </div>
+        <div class="space-y-4 text-sm" id="viewAmostraContent"></div>
+        <div class="flex gap-3 mt-8 pt-4 border-t border-gray-100 dark:border-gray-700">
+            <button onclick="closeModal('modalViewAmostra')" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-2.5 rounded-xl font-bold transition">Fechar</button>
+            <button class="flex-1 bg-uem-blue text-white py-2.5 rounded-xl font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i> Imprimir Etiqueta</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal View Processamento -->
+<div id="modalViewProcessing" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl w-full max-w-lg border dark:border-gray-600 shadow-2xl m-4">
+        <div class="flex justify-between items-start mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
+            <div><h3 class="font-bold text-xl text-purple-600">Detalhes do Processamento</h3><p class="text-xs text-gray-500 font-mono mt-1" id="viewProcId">—</p></div>
+            <button onclick="closeModal('modalViewProcessing')" class="text-gray-400 hover:text-gray-600 transition"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div class="space-y-4 text-sm" id="viewProcContent"></div>
+        <div class="flex gap-3 mt-8 pt-4 border-t border-gray-100 dark:border-gray-700">
+            <button onclick="closeModal('modalViewProcessing')" class="w-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-2.5 rounded-xl font-bold transition">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Amostra -->
+<div id="modalEditAmostra" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-3xl p-8 rounded-2xl shadow-2xl border dark:border-gray-600 m-4 max-h-[90vh] overflow-y-auto">
+        <h3 class="font-bold text-xl mb-6 dark:text-white flex items-center gap-2"><i data-lucide="file-edit" class="w-5 h-5 text-gray-400"></i> Editar Amostra</h3>
+        <form id="formEditAmostra" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6" onsubmit="event.preventDefault(); samplesModule.update();">
+            <input type="hidden" id="edit_amostra_id">
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Código Campo</label><input type="text" id="edit_amostra_field_code" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white font-mono bg-gray-50" readonly></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Espécie</label><input type="text" id="edit_amostra_species" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white italic"></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Tipo</label><select id="edit_amostra_type" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="Sangue">Sangue</option><option value="Tecido">Tecido</option><option value="Fezes">Fezes</option><option value="Pelo">Pelo</option><option value="Ecto">Ecto</option><option value="Outro">Outro</option></select></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Sexo</label><select id="edit_amostra_sex" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="">—</option><option value="Macho">Macho</option><option value="Fêmea">Fêmea</option><option value="Indeterminado">Indeterminado</option></select></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Classe Etária</label><select id="edit_amostra_age" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="">—</option><option value="Juvenil">Juvenil</option><option value="Subadulto">Subadulto</option><option value="Adulto">Adulto</option><option value="Sênior">Sênior</option></select></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Data Coleta</label><input type="date" id="edit_amostra_collected_at" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            <div class="col-span-2"><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Origem</label><input type="text" id="edit_amostra_origin" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            <div class="col-span-2"><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Status</label><select id="edit_amostra_status" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="nao_processada">Não Processada</option><option value="processada">Processada</option><option value="emprestada">Emprestada</option><option value="descartada">Descartada</option></select></div>
+        </form>
+        <div class="flex gap-3 border-t border-gray-100 dark:border-gray-700 pt-6">
+            <button onclick="closeModal('modalEditAmostra')" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-3 rounded-xl font-bold transition">Cancelar</button>
+            <button onclick="samplesModule.update()" class="flex-1 bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl font-bold transition shadow-lg">Salvar Alterações</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Add Geleira -->
+<div id="modalAddGeleira" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl w-full max-w-lg border dark:border-gray-600 shadow-2xl m-4">
+        <h3 class="font-bold text-xl mb-6 dark:text-white">Adicionar Nova Geleira</h3>
+        <form id="formAddGeleira" class="space-y-4" onsubmit="event.preventDefault(); freezersModule.save();">
+            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Nome</label><input type="text" id="geleira_name" placeholder="Ex: Geleira -20°C Lab A" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Código</label><input type="text" id="geleira_code" placeholder="GL-05" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Temperatura (°C)</label><input type="number" step="0.1" id="geleira_temperature" placeholder="-20" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Localização</label><input type="text" id="geleira_location" placeholder="Sala / Laboratório" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Tipo</label>
+                <select id="geleira_type" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white">
+                    <option value="-20 Convencional">-20 Graus (Convencional)</option>
+                    <option value="-80 Ultra-Low">-80 Graus (Ultra-Low)</option>
+                    <option value="Nitrogénio Líquido">Nitrogénio Líquido</option>
+                </select>
+            </div>
+            <div><label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Descrição</label><textarea id="geleira_description" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white h-20 resize-none" placeholder="Informação adicional..."></textarea></div>
+        </form>
+        <div class="flex gap-3 mt-6">
+            <button onclick="closeModal('modalAddGeleira')" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-3 rounded-xl font-bold transition">Cancelar</button>
+            <button onclick="freezersModule.save()" class="flex-1 bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl font-bold transition shadow-lg">Salvar Geleira</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Geleira Details -->
+<div id="modalGeleiraDetails" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-4xl rounded-2xl shadow-2xl border dark:border-gray-600 flex flex-col m-4 h-[80vh]">
+        <div class="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 rounded-t-2xl">
+            <div><h3 class="font-bold text-xl dark:text-white flex items-center gap-2" id="geleiraDetailTitle">Geleira <span class="text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded border border-blue-200 uppercase">Ativa</span></h3><p class="text-sm text-gray-500" id="geleiraDetailLocation">—</p></div>
+            <button onclick="closeModal('modalGeleiraDetails')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div class="p-8 flex-1 overflow-y-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" id="geleiraDetailStats"></div>
+            <h4 class="font-bold text-lg mb-4 dark:text-white flex items-center gap-2"><i data-lucide="boxes" class="w-5 h-5 text-gray-400"></i> Estrutura de Contentores</h4>
+            <div id="geleiraDetailStructure" class="space-y-3 text-sm text-gray-500">Carregando estrutura...</div>
+            <!-- Botão Generate -->
+            <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-6">
+                <h4 class="font-bold text-sm text-gray-500 uppercase mb-3">Gerar Estrutura de Contentores</h4>
+                <div class="flex items-end gap-4">
+                    <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Nº Cacifos</label><input type="number" id="gen_racks" value="4" min="1" max="20" class="w-24 border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                    <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Gavetas / Cacifo</label><input type="number" id="gen_drawers" value="5" min="1" max="50" class="w-24 border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                    <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Caixas / Gaveta</label><input type="number" id="gen_boxes" value="9" min="1" max="100" class="w-24 border p-2.5 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                    <button onclick="freezersModule.generate()" class="bg-uem-blue hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold transition shadow-lg flex items-center gap-2"><i data-lucide="wand-2" class="w-4 h-4"></i> Gerar Mapa</button>
+                </div>
+            </div>
+        </div>
+        <div class="p-6 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl text-right">
+            <button onclick="closeModal('modalGeleiraDetails')" class="bg-gray-200 dark:bg-gray-700 dark:text-white px-6 py-2 rounded-lg font-bold">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Add Equip -->
+<div id="modalAddEquip" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl w-full max-w-lg border dark:border-gray-600 shadow-2xl m-4">
+        <h3 class="font-bold text-xl mb-6 dark:text-white flex items-center gap-2"><i data-lucide="microscope" class="w-5 h-5 text-gray-400"></i> Novo Equipamento</h3>
+        <form id="formAddEquip" class="space-y-4 mb-6" onsubmit="event.preventDefault(); equipmentModule.save();">
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Nome do Equipamento</label><input type="text" id="equip_name" placeholder="Ex: Microscópio Leica" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+            <div class="grid grid-cols-2 gap-4">
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Tipo</label><input type="text" id="equip_type" placeholder="Óptico, Centrífuga..." class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">ID Património</label><input type="text" id="equip_patrimony" placeholder="PAT-0000" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            </div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Status Inicial</label>
+                <select id="equip_status" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="Operacional">Operacional</option><option value="Manutenção">Manutenção</option><option value="Avariado">Avariado</option></select>
+            </div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Link Doc Técnica</label><input type="url" id="equip_doc_link" placeholder="https://..." class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+        </form>
+        <div class="flex gap-3">
+            <button onclick="closeModal('modalAddEquip')" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-3 rounded-xl font-bold transition">Cancelar</button>
+            <button onclick="equipmentModule.save()" class="flex-1 bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl font-bold transition shadow-lg">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Equip -->
+<div id="modalEditEquip" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-lg p-8 rounded-2xl shadow-2xl border dark:border-gray-600 m-4">
+        <h3 class="font-bold text-xl mb-6 dark:text-white flex items-center gap-2"><i data-lucide="edit-3" class="w-5 h-5 text-gray-400"></i> Editar Equipamento</h3>
+        <form id="formEditEquip" class="space-y-4 mb-6" onsubmit="event.preventDefault(); equipmentModule.update();">
+            <input type="hidden" id="edit_equip_id">
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Nome</label><input type="text" id="edit_equip_name" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">ID Património</label><input type="text" id="edit_equip_patrimony" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Status</label>
+                <select id="edit_equip_status" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="Operacional">Operacional</option><option value="Manutenção">Manutenção</option><option value="Avariado">Avariado</option></select>
+            </div>
+        </form>
+        <div class="flex gap-3">
+            <button onclick="closeModal('modalEditEquip')" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-3 rounded-xl font-bold transition">Cancelar</button>
+            <button onclick="equipmentModule.update()" class="flex-1 bg-uem-blue hover:bg-blue-700 text-white py-3 rounded-xl font-bold transition shadow-lg">Atualizar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Delete -->
+<div id="modalDelete" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-md p-8 rounded-2xl shadow-2xl border dark:border-gray-600 text-center m-4">
+        <input type="hidden" id="deleteTargetId">
+        <input type="hidden" id="deleteTargetType">
+        <div class="bg-red-50 dark:bg-red-900/20 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6"><i data-lucide="alert-triangle" class="w-10 h-10 text-red-600"></i></div>
+        <h3 class="font-bold text-2xl mb-2 dark:text-white">Tem a certeza?</h3>
+        <p class="text-gray-500 dark:text-gray-300 mb-8" id="deleteMessage">Esta ação não pode ser desfeita.</p>
+        <div class="flex gap-3">
+            <button onclick="closeModal('modalDelete')" class="flex-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white py-3 rounded-xl font-bold transition">Cancelar</button>
+            <button onclick="confirmDelete()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-bold transition shadow-lg shadow-red-900/20">Sim, Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Add User -->
+<div id="modalAddUser" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-4xl rounded-2xl shadow-2xl border dark:border-gray-600 flex flex-col fade-in max-h-[90vh] overflow-y-auto m-4">
+        <div class="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 rounded-t-2xl">
+            <h3 class="font-bold text-xl dark:text-white flex items-center gap-2"><i data-lucide="user-plus" class="w-5 h-5 text-gray-400"></i> Novo Utilizador</h3>
+            <button onclick="closeModal('modalAddUser')" class="text-gray-400 hover:text-gray-600 transition"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <form id="formAddUser" class="p-8" onsubmit="event.preventDefault(); usersModule.save();">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Nome Completo *</label><input type="text" id="user_name" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Login *</label><input type="text" id="user_login" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Email *</label><input type="email" id="user_email" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Perfil</label><select id="user_profile" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="Administrador">Administrador</option><option value="Técnico Laboratório">Técnico Laboratório</option><option value="Investigador">Investigador</option><option value="Estagiário">Estagiário</option><option value="Visitante">Visitante</option></select></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Validade</label><input type="date" id="user_expires" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Senha Inicial *</label><input type="password" id="user_password" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white" required></div>
+            </div>
+        </form>
+        <div class="p-6 border-t dark:border-gray-700 flex justify-end gap-3 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl">
+            <button onclick="closeModal('modalAddUser')" class="px-6 py-3 rounded-xl font-bold bg-white border border-gray-200 hover:bg-gray-50 dark:bg-gray-700 dark:border-gray-600 dark:text-white transition">Cancelar</button>
+            <button onclick="usersModule.save()" class="px-6 py-3 rounded-xl font-bold bg-uem-green hover:bg-green-700 text-white transition shadow-lg">Criar Conta</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit User -->
+<div id="modalEditUser" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-2xl rounded-2xl shadow-2xl border dark:border-gray-600 flex flex-col fade-in max-h-[90vh] overflow-y-auto m-4">
+        <div class="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 rounded-t-2xl">
+            <h3 class="font-bold text-xl dark:text-white flex items-center gap-2"><i data-lucide="user-check" class="w-5 h-5 text-gray-400"></i> Editar Utilizador</h3>
+            <button onclick="closeModal('modalEditUser')" class="text-gray-400 hover:text-gray-600 transition"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div class="p-8">
+            <input type="hidden" id="edit_user_id">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Nome Completo</label><input type="text" id="edit_user_name" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Login</label><input type="text" id="edit_user_login" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Email</label><input type="email" id="edit_user_email" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+                <div><label class="text-xs font-bold text-gray-500 mb-1 block uppercase">Perfil</label><select id="edit_user_profile" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white bg-white"><option value="Administrador">Administrador</option><option value="Técnico Laboratório">Técnico Laboratório</option><option value="Investigador">Investigador</option><option value="Estagiário">Estagiário</option></select></div>
+                <div><label class="text-xs font-bold text-red-500 mb-1 block uppercase">Estender Validade</label><input type="date" id="edit_user_expires" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white"></div>
+            </div>
+        </div>
+        <div class="p-6 border-t dark:border-gray-700 flex justify-end gap-3 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl">
+            <button onclick="closeModal('modalEditUser')" class="px-6 py-3 rounded-xl font-bold bg-white border border-gray-200 hover:bg-gray-50 dark:bg-gray-700 dark:border-gray-600 dark:text-white transition">Cancelar</button>
+            <button onclick="usersModule.update()" class="px-6 py-3 rounded-xl font-bold bg-uem-blue hover:bg-blue-700 text-white transition shadow-lg">Salvar Alterações</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Change Pass -->
+<div id="modalChangePass" class="fixed inset-0 hidden z-50 flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card p-8 rounded-2xl w-full max-w-md border dark:border-gray-600 shadow-2xl m-4">
+        <div class="text-center mb-6">
+            <div class="bg-gray-100 dark:bg-gray-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"><i data-lucide="lock" class="w-8 h-8 text-gray-500"></i></div>
+            <h3 class="font-bold text-xl dark:text-white">Alterar Senha</h3>
+            <p class="text-sm text-gray-500 mt-1">Insira a nova credencial de acesso.</p>
+        </div>
+        <div class="space-y-4">
+            <input type="password" id="changepass_current" placeholder="Senha Atual" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+            <input type="password" id="changepass_new" placeholder="Nova Senha" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+            <input type="password" id="changepass_confirm" placeholder="Confirmar Nova Senha" class="w-full border p-3 rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+        </div>
+        <div class="flex flex-col gap-3 mt-6">
+            <button onclick="authModule.changePassword()" class="w-full bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl font-bold transition shadow-lg">Confirmar Alteração</button>
+            <button onclick="closeModal('modalChangePass')" class="w-full text-gray-500 hover:text-gray-700 py-2 text-sm font-medium">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Report View -->
+<div id="modalReportView" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-5xl h-[85vh] rounded-2xl shadow-2xl border dark:border-gray-600 flex flex-col m-4">
+        <div class="p-4 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 rounded-t-2xl">
+            <h3 class="font-bold text-lg dark:text-white">Pré-visualização de Relatório</h3>
+            <button onclick="closeModal('modalReportView')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div class="flex-1 bg-gray-100 dark:bg-gray-900 p-8 overflow-y-auto flex justify-center">
+            <div class="bg-white w-[210mm] min-h-[297mm] shadow-lg p-10 text-xs">
+                <div class="flex justify-between border-b pb-4 mb-4"><h1 class="text-xl font-bold text-gray-800">Relatório de Inventário</h1><div class="text-right"><p class="font-bold">Biobanco MHN</p><p id="reportDate"></p></div></div>
+                <p class="mb-4">Este documento contém a listagem oficial das amostras do Biobanco MHN.</p>
+                <table class="w-full text-left border mb-4"><thead class="bg-gray-50 border-b"><tr><th class="p-2">ID</th><th class="p-2">Espécie</th><th class="p-2">Data</th></tr></thead><tbody id="reportSamplePreview"></tbody></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Info System -->
+<div id="modalInfoSystem" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-lg p-10 rounded-2xl shadow-2xl border dark:border-gray-600 text-center m-4">
+        <div class="text-uem-green mb-6 flex justify-center"><i data-lucide="flask-conical" class="w-16 h-16"></i></div>
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Biobanco MHN</h2>
+        <p class="text-gray-500 dark:text-gray-400 mb-6">Sistema de Gestão Integrada v10.0</p>
+        <div class="text-sm text-left bg-gray-50 dark:bg-gray-800 p-6 rounded-xl mb-8 space-y-2 dark:text-gray-300">
+            <p><strong>Desenvolvido por:</strong> Departamento de Informática UEM</p>
+            <p><strong>Licença:</strong> Proprietária (UEM)</p>
+            <p><strong>Suporte:</strong> <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="6b181e1b04191f0e2b1e0e06450611">[email&#160;protected]</a></p>
+            <p><strong>Última Atualização:</strong> Janeiro 2026</p>
+        </div>
+        <button onclick="closeModal('modalInfoSystem')" class="bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:text-white px-8 py-3 rounded-xl font-bold transition">Entendido</button>
+    </div>
+</div>
+
+<!-- Modal Logout -->
+<div id="modalLogout" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-backdrop">
+    <div class="bg-white dark:bg-dark-card w-full max-w-sm p-8 rounded-2xl shadow-2xl border dark:border-gray-600 text-center m-4">
+        <h3 class="font-bold text-xl mb-4 dark:text-white">Encerrar Sessão?</h3>
+        <p class="text-gray-500 mb-8 dark:text-gray-300">Você será redirecionado para a tela de login.</p>
+        <div class="flex gap-3 flex-col">
+            <button onclick="authModule.logout()" class="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-bold transition shadow-lg shadow-red-900/20">Sair Agora</button>
+            <button onclick="closeModal('modalLogout')" class="w-full text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 py-3 rounded-xl font-medium transition">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="alertModal" class="fixed top-6 right-6 z-[200] hidden transition-all duration-300 transform translate-x-full">
+    <div class="bg-white dark:bg-gray-800 border-l-4 p-5 rounded-xl shadow-2xl flex items-center gap-4 w-96" id="alertContent"></div>
+</div>
+
+<!-- ====================================================
+     JAVASCRIPT MODULES
+===================================================== -->
+<script>
+// ============================================================
+// CORE: API Client + Auth Utilities
+// ============================================================
+const API_BASE = window.location.protocol === 'file:'
+    ? 'http://127.0.0.1:8000/api'
+    : `${window.location.origin}/api`;
+
+const api = {
+    getToken() { return localStorage.getItem('biobanco_token'); },
+    getCurrentUser() { const u = localStorage.getItem('biobanco_user'); return u ? JSON.parse(u) : null; },
+    isAdmin() { const u = this.getCurrentUser(); return u && u.profile === 'Administrador'; },
+
+    headers(extra = {}) {
+        const h = { 'Content-Type': 'application/json', 'Accept': 'application/json', ...extra };
+        const token = this.getToken();
+        if (token) h['Authorization'] = `Bearer ${token}`;
+        return h;
+    },
+
+    async request(method, endpoint, body = null) {
+        const opts = { method, headers: this.headers() };
+        if (body) opts.body = JSON.stringify(body);
+        try {
+            const resp = await fetch(`${API_BASE}${endpoint}`, opts);
+            if (resp.status === 401) {
+                localStorage.removeItem('biobanco_token');
+                localStorage.removeItem('biobanco_user');
+                location.reload();
+                return;
+            }
+            const data = await resp.json();
+            if (!resp.ok) throw data;
+            return data;
+        } catch (err) {
+            if (err instanceof Error) throw err;
+            const msg = err?.message || err?.error || (err?.errors ? Object.values(err.errors).flat().join(' | ') : 'Erro de comunicação com o servidor.');
+            throw new Error(msg);
+        }
+    },
+
+    get(endpoint)        { return this.request('GET',    endpoint); },
+    post(endpoint, body) { return this.request('POST',   endpoint, body); },
+    put(endpoint, body)  { return this.request('PUT',    endpoint, body); },
+    patch(endpoint, body){ return this.request('PATCH',  endpoint, body); },
+    delete(endpoint)     { return this.request('DELETE', endpoint); },
+};
+
+// ============================================================
+// HELPERS
+// ============================================================
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const icon    = document.getElementById('collapseIcon');
+    sidebar.classList.toggle('collapsed');
+    sidebar.classList.toggle('w-72');
+    icon.setAttribute('data-lucide', sidebar.classList.contains('collapsed') ? 'panel-left-open' : 'panel-left-close');
+    lucide.createIcons();
+}
+
+function toggleTheme() {
+    document.documentElement.classList.toggle('dark');
+    showAlert(document.documentElement.classList.contains('dark') ? 'Modo Escuro ativado' : 'Modo Claro ativado', 'info');
+}
+
+function nav(id) {
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    const btn = document.getElementById('nav-' + id);
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('section').forEach(el => { el.classList.add('hidden'); el.classList.remove('block'); });
+    document.getElementById(id).classList.remove('hidden');
+    document.getElementById(id).classList.add('block');
+
+    const moduleMap = {
+        'dashboard':     () => dashboardModule.init(),
+        'amostras':      () => samplesModule.init(),
+        'geleiras':      () => freezersModule.init(),
+        'processamento': () => processingsModule.init(),
+        'equipamento':   () => equipmentModule.init(),
+        'utilizadores':  () => usersModule.init(),
+    };
+    if (moduleMap[id]) moduleMap[id]();
+}
+
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+    if (id === 'modalReportView') {
+        document.getElementById('reportDate').textContent = new Date().toLocaleDateString('pt-PT');
+    }
+}
+
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function showAlert(msg, type = 'info') {
+    const modal   = document.getElementById('alertModal');
+    const content = document.getElementById('alertContent');
+    const colorMap = { success: 'border-uem-green', error: 'border-uem-red', info: 'border-uem-blue' };
+    const iconMap  = { success: 'check-circle', error: 'x-circle', info: 'info' };
+    content.className = `bg-white dark:bg-gray-800 border-l-4 p-5 rounded-xl shadow-2xl flex items-center gap-4 w-96 ${colorMap[type] || 'border-uem-blue'}`;
+    content.innerHTML = `<div class="p-2 bg-gray-100 dark:bg-gray-700 rounded-full"><i data-lucide="${iconMap[type] || 'info'}" class="w-6 h-6 dark:text-white"></i></div><div><p class="text-sm font-bold dark:text-white">${msg}</p></div>`;
+    lucide.createIcons();
+    modal.classList.remove('hidden', 'translate-x-full');
+    setTimeout(() => { modal.classList.add('translate-x-full'); setTimeout(() => modal.classList.add('hidden'), 300); }, 3000);
+}
+
+// Map migration status enum to readable labels
+function sampleStatusLabel(status) {
+    const map = { processada: 'Processada', nao_processada: 'Não Processada', emprestada: 'Emprestada', descartada: 'Descartada' };
+    return map[status] || status || '—';
+}
+
+function sampleStatusBadge(status) {
+    const colorMap = {
+        processada:    'bg-green-100 text-green-800 border-green-200',
+        nao_processada:'bg-gray-100 text-gray-700 border-gray-200',
+        emprestada:    'bg-yellow-100 text-yellow-800 border-yellow-200',
+        descartada:    'bg-red-100 text-red-800 border-red-200',
+    };
+    const cls = colorMap[status] || 'bg-gray-100 text-gray-700 border-gray-200';
+    return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border ${cls}">${sampleStatusLabel(status)}</span>`;
+}
+
+function statusBadge(status, active) {
+    if (typeof active === 'boolean' || active === 1 || active === 0) {
+        const isActive = active === true || active === 1;
+        const cls = isActive ? 'bg-green-100 text-green-800 border-green-200' : 'bg-red-100 text-red-800 border-red-200';
+        return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border ${cls}">${isActive ? 'Ativo' : 'Inativo'}</span>`;
+    }
+    const operacional = status === 'Operacional' || status === 'Ativo';
+    const cls = operacional ? 'bg-green-100 text-green-800 border-green-200' : (status === 'Avariado' ? 'bg-red-100 text-red-800 border-red-200' : 'bg-yellow-100 text-yellow-800 border-yellow-200');
+    return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border ${cls}">${status || '—'}</span>`;
+}
+
+function applyAdminVisibility() {
+    const isAdmin = api.isAdmin();
+    document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = isAdmin ? '' : 'none';
+    });
+}
+
+// Delete generic
+let _deleteCallback = null;
+function openDeleteModal(id, type, message, callback) {
+    document.getElementById('deleteTargetId').value   = id;
+    document.getElementById('deleteTargetType').value = type;
+    document.getElementById('deleteMessage').textContent = message;
+    _deleteCallback = callback;
+    openModal('modalDelete');
+}
+function confirmDelete() {
+    if (_deleteCallback) _deleteCallback();
+    closeModal('modalDelete');
+}
+
+// ============================================================
+// MODULE: AUTH
+// ============================================================
+const authModule = {
+    async login() {
+        const loginEl = document.getElementById('loginUser');
+        const passEl  = document.getElementById('loginPass');
+        const errEl   = document.getElementById('loginError');
+        const btn     = document.getElementById('loginBtn');
+
+        errEl.classList.add('hidden');
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> A entrar...';
+        lucide.createIcons();
+
+        try {
+            const data = await api.post('/login', {
+                login:    loginEl.value.trim(),
+                password: passEl.value
+            });
+
+            localStorage.setItem('biobanco_token', data.access_token);
+            localStorage.setItem('biobanco_user',  JSON.stringify(data.user));
+
+            userModule.renderHeader(data.user);
+            applyAdminVisibility();
+
+            document.getElementById('login-screen').style.opacity = '0';
+            document.getElementById('login-screen').style.transition = 'opacity 0.3s';
+            setTimeout(() => {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('app-container').classList.remove('hidden');
+                dashboardModule.init();
+            }, 300);
+
+        } catch (err) {
+            errEl.textContent = err.message || 'Credenciais inválidas.';
+            errEl.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<span>Entrar no Sistema</span>';
+        }
+    },
+
+    async logout() {
+        try { await api.post('/logout'); } catch (e) { /* ignore */ }
+        localStorage.removeItem('biobanco_token');
+        localStorage.removeItem('biobanco_user');
+        location.reload();
+    },
+
+    async changePassword() {
+        const current = document.getElementById('changepass_current').value;
+        const newPass = document.getElementById('changepass_new').value;
+        const confirm = document.getElementById('changepass_confirm').value;
+
+        if (newPass !== confirm) { showAlert('As senhas não coincidem.', 'error'); return; }
+        if (newPass.length < 6)  { showAlert('Senha demasiado curta (mín. 6 caracteres).', 'error'); return; }
+
+        try {
+            await api.post('/change-password', { current_password: current, password: newPass, password_confirmation: confirm });
+            closeModal('modalChangePass');
+            showAlert('Senha alterada com sucesso!', 'success');
+            document.getElementById('changepass_current').value = '';
+            document.getElementById('changepass_new').value = '';
+            document.getElementById('changepass_confirm').value = '';
+        } catch (err) { showAlert(err.message || 'Erro ao alterar senha.', 'error'); }
+    }
+};
+
+// ============================================================
+// MODULE: USER (header / profile)
+// ============================================================
+const userModule = {
+    renderHeader(user) {
+        if (!user) return;
+        document.getElementById('headerUserName').textContent    = user.name || user.login;
+        document.getElementById('headerUserProfile').textContent = user.profile || '—';
+        const initials = (user.name || user.login || '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+        document.getElementById('headerUserInitials').textContent = initials;
+
+        document.getElementById('profileName').textContent  = user.name || '—';
+        document.getElementById('profileEmail').textContent = user.email || '—';
+        document.getElementById('profileLogin').textContent = 'Login: ' + (user.login || '—');
+        document.getElementById('profileAvatar').textContent = initials;
+    }
+};
+
+// ============================================================
+// MODULE: DASHBOARD
+// ============================================================
+const dashboardModule = {
+    async init() {
+        document.getElementById('dashboardDate').textContent = new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: 'long', year: 'numeric' });
+        this.loadStats();
+        this.renderChart();
+    },
+
+    async loadStats() {
+        try {
+            const data = await api.get('/dashboard/stats');
+            this.renderKPIs(data);
+        } catch (e) {
+            document.getElementById('dashboardKPIs').innerHTML = `
+                <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 col-span-4">
+                    <p class="text-sm text-gray-400 text-center">Erro ao carregar estatísticas. Verifique a conexão com o servidor.</p>
+                </div>`;
+            lucide.createIcons();
+        }
+    },
+
+    renderKPIs(data) {
+        const kpiEl = document.getElementById('dashboardKPIs');
+        kpiEl.innerHTML = `
+            <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:border-uem-green transition-all hover:shadow-md group">
+                <p class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400 flex items-center gap-2 tracking-wide"><i data-lucide="database" class="w-4 h-4 text-uem-green"></i> Total Amostras</p>
+                <h3 class="text-4xl font-bold mt-4 text-gray-900 dark:text-white tracking-tight group-hover:text-uem-green transition-colors">${(data.total_samples ?? '—').toLocaleString?.() ?? data.total_samples ?? '—'}</h3>
+                <p class="text-sm text-gray-500 mt-2 font-medium">Registadas no sistema</p>
+            </div>
+            <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:border-uem-blue transition-all hover:shadow-md group">
+                <p class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400 flex items-center gap-2 tracking-wide"><i data-lucide="sprout" class="w-4 h-4 text-uem-blue"></i> Espécies</p>
+                <h3 class="text-4xl font-bold mt-4 text-gray-900 dark:text-white tracking-tight group-hover:text-uem-blue transition-colors">${data.total_species ?? '—'}</h3>
+                <p class="text-sm text-gray-500 mt-2 font-medium">Catalogadas</p>
+            </div>
+            <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:border-uem-yellow transition-all hover:shadow-md group">
+                <p class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400 flex items-center gap-2 tracking-wide"><i data-lucide="thermometer-snowflake" class="w-4 h-4 text-uem-yellow"></i> Geleiras Ativas</p>
+                <h3 class="text-4xl font-bold mt-4 text-gray-900 dark:text-white tracking-tight group-hover:text-uem-yellow transition-colors">${data.active_freezers ?? '—'}</h3>
+                <p class="text-sm text-gray-500 mt-2 font-medium">Em operação</p>
+            </div>
+            <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:border-purple-500 transition-all hover:shadow-md group">
+                <p class="text-xs font-bold uppercase text-gray-500 dark:text-gray-400 flex items-center gap-2 tracking-wide"><i data-lucide="dna" class="w-4 h-4 text-purple-500"></i> Processamentos</p>
+                <h3 class="text-4xl font-bold mt-4 text-gray-900 dark:text-white tracking-tight group-hover:text-purple-500 transition-colors">${data.total_processings ?? '—'}</h3>
+                <p class="text-sm text-gray-500 mt-2 font-medium">Extrações realizadas</p>
+            </div>
+        `;
+        lucide.createIcons();
+
+        const alertsEl = document.getElementById('dashboardAlerts');
+        if (data.alerts && data.alerts.length > 0) {
+            alertsEl.innerHTML = data.alerts.map(a => `
+                <div class="flex items-start gap-4 p-5 bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30 rounded-2xl">
+                    <div class="p-2 bg-white dark:bg-red-900/30 rounded-xl shrink-0"><i data-lucide="thermometer" class="w-6 h-6 text-uem-red"></i></div>
+                    <div><h4 class="text-sm font-bold text-gray-900 dark:text-white mb-1">${a.title || 'Alerta'}</h4><p class="text-sm text-gray-600 dark:text-gray-400">${a.message || ''}</p></div>
+                </div>`).join('');
+        } else {
+            alertsEl.innerHTML = `<div class="text-center p-6 text-gray-400 text-sm"><i data-lucide="check-circle" class="w-8 h-8 mx-auto mb-2 text-green-400"></i> Sem alertas activos.</div>`;
+        }
+        lucide.createIcons();
+
+        const actEl = document.getElementById('dashboardActivity');
+        if (data.recent_activity && data.recent_activity.length > 0) {
+            actEl.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm text-left border-collapse">
+                <thead class="bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-medium border-b border-gray-200 dark:border-gray-700 uppercase tracking-wider text-xs">
+                    <tr><th class="px-6 py-4">Hora/Data</th><th class="px-6 py-4">Ação</th><th class="px-6 py-4">Detalhes</th></tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                    ${data.recent_activity.map(a => `<tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                        <td class="px-6 py-4 dark:text-gray-400 font-mono text-xs">${a.time || '—'}</td>
+                        <td class="px-6 py-4"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800 border border-green-200">${a.action || '—'}</span></td>
+                        <td class="px-6 py-4 dark:text-gray-400 text-gray-600">${a.details || ''}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table></div>`;
+        } else {
+            actEl.innerHTML = `<p class="text-gray-400 text-sm text-center p-4">Nenhuma atividade recente registada.</p>`;
+        }
+    },
+
+    renderChart() {
+        const ctx = document.getElementById('taxonomyChart');
+        if (!ctx || ctx._chartInstance) return;
+        const chart = new Chart(ctx.getContext('2d'), {
+            type: 'bar',
+            indexAxis: 'y',
+            data: {
+                labels: ['Mammalia', 'Aves', 'Reptilia', 'Amphibia', 'Insecta', 'Outros'],
+                datasets: [{
+                    label: 'Amostras',
+                    data: [0, 0, 0, 0, 0, 0],
+                    backgroundColor: ['#009739', '#005A87', '#E4002B', '#FFD100', '#9CA3AF', '#4B5563'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' } }, y: { grid: { display: false } } }
+            }
+        });
+        ctx._chartInstance = chart;
+        api.get('/dashboard/stats').then(data => {
+            if (data.taxonomy) {
+                chart.data.labels   = Object.keys(data.taxonomy);
+                chart.data.datasets[0].data = Object.values(data.taxonomy);
+                chart.update();
+            }
+        }).catch(() => {
+            chart.data.datasets[0].data = [0, 0, 0, 0, 0, 0];
+            chart.update();
+        });
+    }
+};
+
+// ============================================================
+// MODULE: SAMPLES — aligned to samples migration
+// ============================================================
+const samplesModule = {
+    _data:     [],
+    _filtered: [],
+    _freezers: [],    // cache of freezers list for container cascade
+    _containers: {},  // cache of containers by freezer_id
+
+    async init() {
+        await this.fetchAll();
+        // Pre-load freezers for container cascade
+        this.loadFreezerOptions();
+    },
+
+    async loadFreezerOptions() {
+        try {
+            const data = await api.get('/freezers');
+            this._freezers = Array.isArray(data) ? data : (data.data ?? []);
+            const sel = document.getElementById('amostra_freezer_id');
+            if (!sel) return;
+            // Preserve current selection
+            const current = sel.value;
+            sel.innerHTML = '<option value="">— Selecionar Geleira —</option>';
+            this._freezers.filter(f => f.is_active).forEach(f => {
+                const o = document.createElement('option');
+                o.value = f.id; o.textContent = `${f.name} (${f.code})`;
+                sel.appendChild(o);
+            });
+            if (current) sel.value = current;
+        } catch(e) { /* silently fail */ }
+    },
+
+    async onFreezerChange(freezerId) {
+        const parentSel = document.getElementById('amostra_parent_container_id');
+        const childSel  = document.getElementById('amostra_container_id');
+        parentSel.innerHTML = '<option value="">— Carregando... —</option>';
+        parentSel.disabled = true;
+        childSel.innerHTML = '<option value="">— Selecionar Geleira primeiro —</option>';
+        childSel.disabled = true;
+
+        if (!freezerId) {
+            parentSel.innerHTML = '<option value="">— Primeiro selecione geleira —</option>';
+            return;
+        }
+        try {
+            const detail = await api.get(`/freezers/${freezerId}`);
+            const containers = detail.structure || detail.containers || [];
+            // Store all containers for this freezer
+            this._containers[freezerId] = containers;
+            // Populate parent select (top-level containers: cacifos/gavetas)
+            parentSel.innerHTML = '<option value="">— Selecionar Contentor —</option>';
+            // Filter for top-level containers (parent_id is null)
+            const topLevel = containers.filter(c => !c.parent_id);
+            if (!topLevel.length) {
+                // If no hierarchy, show all
+                containers.forEach(c => {
+                    const o = document.createElement('option');
+                    o.value = c.id; o.textContent = `[${c.category || 'Contentor'}] ${c.name}`;
+                    parentSel.appendChild(o);
+                });
+            } else {
+                topLevel.forEach(c => {
+                    const o = document.createElement('option');
+                    o.value = c.id; o.textContent = `[${c.category || 'Cacifo'}] ${c.name}`;
+                    parentSel.appendChild(o);
+                });
+            }
+            parentSel.disabled = false;
+        } catch(e) {
+            parentSel.innerHTML = '<option value="">— Erro ao carregar —</option>';
+        }
+        lucide.createIcons();
+    },
+
+    onParentContainerChange(parentId) {
+        const childSel    = document.getElementById('amostra_container_id');
+        const freezerId   = document.getElementById('amostra_freezer_id').value;
+        childSel.innerHTML = '<option value="">— Carregando... —</option>';
+        childSel.disabled  = true;
+
+        if (!parentId) {
+            childSel.innerHTML = '<option value="">— Primeiro selecione contentor —</option>';
+            return;
+        }
+        const allContainers = this._containers[freezerId] || [];
+        const children = allContainers.filter(c => String(c.parent_id) === String(parentId));
+        childSel.innerHTML = '<option value="">— Selecionar Slot/Caixa —</option>';
+        if (!children.length) {
+            // No children: parent itself is the destination
+            const opt = document.createElement('option');
+            opt.value = parentId; opt.textContent = '— Usar Contentor Pai —';
+            childSel.appendChild(opt);
+        } else {
+            children.forEach(c => {
+                const o = document.createElement('option');
+                o.value = c.id; o.textContent = `[${c.category || 'Caixa'}] ${c.name}`;
+                childSel.appendChild(o);
+            });
+        }
+        childSel.disabled = false;
+    },
+
+    async fetchAll() {
+        const tbody = document.getElementById('samplesTableBody');
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando...</td></tr>`;
+        lucide.createIcons();
+        try {
+            const data = await api.get('/samples');
+            this._data     = Array.isArray(data) ? data : (data.data ?? []);
+            this._filtered = [...this._data];
+            this.renderTable(this._filtered);
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${err.message}</td></tr>`;
+        }
+    },
+
+    renderTable(rows) {
+        const tbody = document.getElementById('samplesTableBody');
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-400">Nenhuma amostra encontrada.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(s => `
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                <td class="p-4 font-mono text-uem-blue text-xs font-bold">${s.field_code || '—'}<br><span class="text-gray-400 font-normal">${s.lab_code || ''}</span></td>
+                <td class="p-4 italic dark:text-gray-300 font-medium">${s.species || '—'}</td>
+                <td class="p-4 dark:text-gray-400">${s.sample_type || '—'}</td>
+                <td class="p-4 dark:text-gray-400 text-xs">${s.origin || '—'}</td>
+                <td class="p-4">${sampleStatusBadge(s.status || 'nao_processada')}</td>
+                <td class="p-4 text-right flex justify-end gap-1">
+                    <button onclick="samplesModule.view(${s.id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Ver"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                    <button onclick="samplesModule.openEdit(${s.id})" class="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded-lg transition" title="Editar"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                    <button onclick="openDeleteModal(${s.id}, 'sample', 'Eliminar amostra ${(s.field_code || s.id).toString().replace(/'/g,'')}?', () => samplesModule.delete(${s.id}))" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition admin-only" title="Excluir"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+        applyAdminVisibility();
+    },
+
+    filter(q) {
+        const term = q.toLowerCase();
+        this._filtered = this._data.filter(s =>
+            (s.field_code  || '').toLowerCase().includes(term) ||
+            (s.lab_code    || '').toLowerCase().includes(term) ||
+            (s.species     || '').toLowerCase().includes(term) ||
+            (s.sample_type || '').toLowerCase().includes(term) ||
+            (s.origin      || '').toLowerCase().includes(term)
+        );
+        this.renderTable(this._filtered);
+    },
+
+    async save() {
+        const btn = document.getElementById('btnSaveAmostra');
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin inline-block mr-1"></i> A guardar...';
+        lucide.createIcons();
+        try {
+            // Determine container_id: prefer deepest selection
+            const containerId = document.getElementById('amostra_container_id').value ||
+                                 document.getElementById('amostra_parent_container_id').value || null;
+
+            const payload = {
+                field_code:   document.getElementById('amostra_field_code').value.trim(),
+                lab_code:     document.getElementById('amostra_lab_code').value.trim(),
+                sample_type:  document.getElementById('amostra_type').value,
+                species:      document.getElementById('amostra_species').value.trim(),
+                sex:          document.getElementById('amostra_sex').value || null,
+                age:          document.getElementById('amostra_age').value || null,
+                origin:       document.getElementById('amostra_origin').value.trim(),
+                provider:     document.getElementById('amostra_provider').value.trim(),
+                collected_at: document.getElementById('amostra_collected_at').value || null,
+                container_id: containerId ? parseInt(containerId) : null,
+                status:       'nao_processada',
+            };
+            await api.post('/samples', payload);
+            showAlert('Amostra registada com sucesso!', 'success');
+            document.getElementById('formNovaAmostra').reset();
+            // Reset cascade selects
+            const parentSel = document.getElementById('amostra_parent_container_id');
+            const childSel  = document.getElementById('amostra_container_id');
+            parentSel.innerHTML = '<option value="">— Primeiro selecione geleira —</option>';
+            parentSel.disabled = true;
+            childSel.innerHTML  = '<option value="">— Primeiro selecione contentor —</option>';
+            childSel.disabled  = true;
+            await this.fetchAll();
+        } catch (err) {
+            showAlert('Erro: ' + (err.message || 'Verifique os dados.'), 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i> Registar Nova Amostra';
+            lucide.createIcons();
+        }
+    },
+
+    view(id) {
+        const s = this._data.find(x => x.id === id);
+        if (!s) return;
+        document.getElementById('viewAmostraId').textContent = `ID: ${s.id} | Cód. Campo: ${s.field_code || '—'} | Cód. Lab: ${s.lab_code || '—'}`;
+        document.getElementById('viewAmostraStatus').textContent = sampleStatusLabel(s.status);
+        const fields = [
+            ['Código de Campo', s.field_code], ['Código de Lab', s.lab_code],
+            ['Espécie', s.species], ['Tipo de Amostra', s.sample_type],
+            ['Sexo', s.sex], ['Classe Etária', s.age],
+            ['Origem', s.origin], ['Coletor/Fornecedor', s.provider],
+            ['Data Coleta', s.collected_at ? new Date(s.collected_at).toLocaleDateString('pt-PT') : null],
+            ['Localização (container_id)', s.container_id ? `#${s.container_id}` : null],
+            ['Status', sampleStatusLabel(s.status)],
+            ['Registado por', s.user?.name || s.user_id || null],
+        ];
+        document.getElementById('viewAmostraContent').innerHTML = fields
+            .filter(([, v]) => v)
+            .map(([l, v]) => `
+            <div class="grid grid-cols-3 gap-4 border-b border-gray-50 dark:border-gray-800 pb-2">
+                <div class="text-gray-500 uppercase text-xs font-bold">${l}</div>
+                <div class="col-span-2 dark:text-white">${v}</div>
+            </div>`).join('');
+        openModal('modalViewAmostra');
+    },
+
+    openEdit(id) {
+        const s = this._data.find(x => x.id === id);
+        if (!s) return;
+        document.getElementById('edit_amostra_id').value           = s.id;
+        document.getElementById('edit_amostra_field_code').value   = s.field_code || '';
+        document.getElementById('edit_amostra_species').value      = s.species || '';
+        document.getElementById('edit_amostra_type').value         = s.sample_type || 'Sangue';
+        document.getElementById('edit_amostra_sex').value          = s.sex || '';
+        document.getElementById('edit_amostra_age').value          = s.age || '';
+        document.getElementById('edit_amostra_collected_at').value = s.collected_at || '';
+        document.getElementById('edit_amostra_origin').value       = s.origin || '';
+        document.getElementById('edit_amostra_status').value       = s.status || 'nao_processada';
+        openModal('modalEditAmostra');
+    },
+
+    async update() {
+        const id = document.getElementById('edit_amostra_id').value;
+        try {
+            await api.put(`/samples/${id}`, {
+                species:      document.getElementById('edit_amostra_species').value,
+                sample_type:  document.getElementById('edit_amostra_type').value,
+                sex:          document.getElementById('edit_amostra_sex').value || null,
+                age:          document.getElementById('edit_amostra_age').value || null,
+                collected_at: document.getElementById('edit_amostra_collected_at').value || null,
+                origin:       document.getElementById('edit_amostra_origin').value,
+                status:       document.getElementById('edit_amostra_status').value,
+            });
+            closeModal('modalEditAmostra');
+            showAlert('Amostra atualizada com sucesso!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    async delete(id) {
+        try {
+            await api.delete(`/samples/${id}`);
+            showAlert('Amostra eliminada.', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    }
+};
+
+// ============================================================
+// MODULE: FREEZERS — aligned to freezers migration
+// ============================================================
+const freezersModule = {
+    _data: [],
+    _currentId: null,
+
+    async init() { await this.fetchAll(); },
+
+    async fetchAll() {
+        const cards = document.getElementById('freezerCards');
+        const tbody = document.getElementById('freezersTableBody');
+        cards.innerHTML = `<div class="skeleton h-40 rounded-2xl"></div><div class="skeleton h-40 rounded-2xl"></div><div class="skeleton h-40 rounded-2xl"></div>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando...</td></tr>`;
+        lucide.createIcons();
+        try {
+            const data = await api.get('/freezers');
+            this._data = Array.isArray(data) ? data : (data.data ?? []);
+            this.renderCards();
+            this.renderTable();
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${err.message}</td></tr>`;
+            cards.innerHTML = `<div class="col-span-3 p-6 text-center text-red-500 text-sm">Erro ao carregar geleiras: ${err.message}</div>`;
+        }
+    },
+
+    renderCards() {
+        const el = document.getElementById('freezerCards');
+        if (!this._data.length) { el.innerHTML = `<div class="col-span-3 p-6 text-center text-gray-400 text-sm">Nenhuma geleira registada.</div>`; return; }
+        const typeLabel = { processada: 'Processadas', nao_processada: 'Não Processadas' };
+        el.innerHTML = this._data.map(f => `
+            <div class="bg-white dark:bg-dark-card p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 cursor-pointer hover:border-uem-blue hover:shadow-md transition group" onclick="freezersModule.openDetails(${f.id})">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl"><i data-lucide="thermometer-snowflake" class="w-6 h-6 text-uem-blue"></i></div>
+                    <span class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs font-bold px-2 py-1 rounded">${f.location || '—'}</span>
+                </div>
+                <h4 class="font-bold text-gray-800 dark:text-white text-lg">${f.name}</h4>
+                <p class="text-xs text-gray-500 font-mono mt-1">${f.code}</p>
+                <p class="text-xs text-gray-400 mt-0.5">${typeLabel[f.type] || f.type || '—'}</p>
+                <div class="flex justify-between mt-3 items-center">
+                    <span class="text-sm font-bold dark:text-white">${f.temperature ?? '—'}°C</span>
+                    ${f.is_active ? '<span class="bg-green-100 text-green-700 text-xs px-2 py-0.5 rounded-full font-bold border border-green-200">Ativa</span>' : '<span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full font-bold border border-red-200">Inativa</span>'}
+                </div>
+            </div>
+        `).join('');
+        lucide.createIcons();
+    },
+
+    renderTable() {
+        const tbody = document.getElementById('freezersTableBody');
+        const typeLabel = { processada: 'Processadas', nao_processada: 'Não Processadas' };
+        if (!this._data.length) { tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-400">Nenhuma geleira.</td></tr>`; return; }
+        tbody.innerHTML = this._data.map(f => `
+            <tr class="${f.is_active ? '' : 'opacity-60'} hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                <td class="p-4 font-bold font-mono text-uem-blue">${f.code}</td>
+                <td class="p-4 dark:text-white font-medium">${f.name}</td>
+                <td class="p-4 dark:text-gray-400">${typeLabel[f.type] || f.type || '—'}</td>
+                <td class="p-4 dark:text-gray-400">${f.location || '—'}</td>
+                <td class="p-4">${statusBadge(null, f.is_active)}</td>
+                <td class="p-4 text-right flex justify-end gap-2">
+                    <button onclick="freezersModule.openDetails(${f.id})" class="text-sm font-medium text-gray-600 hover:text-uem-blue underline transition">Detalhes</button>
+                    <button onclick="freezersModule.toggleStatus(${f.id})" class="${f.is_active ? 'text-red-500 hover:text-red-700 border-red-200 hover:bg-red-50' : 'text-green-600 hover:text-green-800 border-green-200 hover:bg-green-50'} text-xs font-bold border px-2 py-1 rounded-lg transition admin-only">${f.is_active ? 'Desativar' : 'Ativar'}</button>
+                </td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+        applyAdminVisibility();
+    },
+
+    async save() {
+        try {
+            const payload = {
+                name:        document.getElementById('geleira_name').value.trim(),
+                code:        document.getElementById('geleira_code').value.trim(),
+                temperature: parseFloat(document.getElementById('geleira_temperature').value) || null,
+                location:    document.getElementById('geleira_location').value.trim(),
+                type:        document.getElementById('geleira_type').value,
+                description: document.getElementById('geleira_description').value || null,
+                is_active:   true
+            };
+            await api.post('/freezers', payload);
+            closeModal('modalAddGeleira');
+            document.getElementById('formAddGeleira').reset();
+            showAlert('Geleira criada com sucesso!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    async toggleStatus(id) {
+        try {
+            await api.patch(`/freezers/${id}/toggle-status`);
+            showAlert('Status da geleira atualizado!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    async openDetails(id) {
+        this._currentId = id;
+        const f = this._data.find(x => x.id === id);
+        if (!f) return;
+        const typeLabel = { processada: 'Processadas', nao_processada: 'Não Processadas' };
+
+        document.getElementById('geleiraDetailTitle').innerHTML = `${f.name} <span class="text-xs ${f.is_active ? 'bg-blue-100 text-blue-600 border-blue-200' : 'bg-red-100 text-red-600 border-red-200'} px-2 py-1 rounded border uppercase ml-2">${f.is_active ? 'Ativa' : 'Inativa'}</span>`;
+        document.getElementById('geleiraDetailLocation').textContent = f.location || '—';
+        document.getElementById('geleiraDetailStats').innerHTML = `
+            <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center"><p class="text-xs text-blue-600 dark:text-blue-300 font-bold uppercase">Temperatura Alvo</p><p class="text-2xl font-bold text-blue-800 dark:text-blue-200">${f.temperature ?? '—'}°C</p></div>
+            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl text-center"><p class="text-xs text-gray-600 dark:text-gray-400 font-bold uppercase">Código</p><p class="text-2xl font-bold text-gray-800 dark:text-white font-mono">${f.code}</p></div>
+            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl text-center"><p class="text-xs text-gray-600 dark:text-gray-400 font-bold uppercase">Tipo</p><p class="text-lg font-bold text-gray-800 dark:text-white">${typeLabel[f.type] || f.type || '—'}</p></div>
+        `;
+
+        const structEl = document.getElementById('geleiraDetailStructure');
+        structEl.innerHTML = `<p class="text-gray-400 text-sm flex items-center gap-2"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Carregando estrutura...</p>`;
+        lucide.createIcons();
+
+        try {
+            const detail = await api.get(`/freezers/${id}`);
+            const containers = detail.structure || detail.containers || [];
+            if (!containers.length) {
+                structEl.innerHTML = `<p class="text-gray-400 text-sm">Sem contentores. Use "Gerar Mapa" para criar a estrutura.</p>`;
+            } else {
+                const topLevel = containers.filter(c => !c.parent_id);
+                const renderTree = (items, depth = 0) => items.map(c => {
+                    const children = containers.filter(x => x.parent_id === c.id);
+                    const icon = c.category === 'cacifo' ? 'package' : c.category === 'gaveta' ? 'layers' : 'box';
+                    return `<div class="ml-${depth * 4}">
+                        <div class="flex items-center gap-2 py-1 text-sm dark:text-gray-300"><i data-lucide="${icon}" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i><span class="font-medium">${c.name}</span><span class="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">${c.category}</span></div>
+                        ${children.length ? renderTree(children, depth + 1) : ''}
+                    </div>`;
+                }).join('');
+                structEl.innerHTML = `<div class="space-y-0.5">${renderTree(topLevel.length ? topLevel : containers)}</div>`;
+            }
+        } catch (e) {
+            structEl.innerHTML = `<p class="text-red-400 text-sm">Erro ao carregar estrutura: ${e.message}</p>`;
+        }
+        lucide.createIcons();
+        openModal('modalGeleiraDetails');
+    },
+
+    async generate() {
+        if (!this._currentId) return;
+        const racks   = parseInt(document.getElementById('gen_racks').value)   || 4;
+        const drawers = parseInt(document.getElementById('gen_drawers').value) || 5;
+        const boxes   = parseInt(document.getElementById('gen_boxes').value)   || 9;
+        try {
+            await api.post(`/freezers/${this._currentId}/generate`, {
+                racks,
+                drawers_per_rack: drawers,
+                boxes_per_drawer: boxes
+            });
+            showAlert('Mapa de contentores gerado!', 'success');
+            await this.openDetails(this._currentId);
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    }
+};
+
+// ============================================================
+// MODULE: PROCESSINGS — aligned to processings migration
+// ============================================================
+const processingsModule = {
+    _data:    [],
+    _samples: [],  // cached list for the sample picker
+
+    async init() {
+        await Promise.all([this.fetchStats(), this.fetchAll(), this.loadSampleOptions()]);
+    },
+
+    async loadSampleOptions() {
+        try {
+            const data = await api.get('/samples');
+            this._samples = Array.isArray(data) ? data : (data.data ?? []);
+            this.renderSampleOptions(this._samples);
+        } catch(e) {
+            console.warn("API de amostras falhou. A usar dados fictícios para o seletor de processamento.", e.message);
+            this._samples = [
+                {id: 1, lab_code: 'LAB-2026-001', field_code: 'MHNM-MAM-001', species: 'Panthera leo', sample_type: 'Sangue'},
+                {id: 2, lab_code: 'LAB-2026-002', field_code: 'MHNM-AVE-015', species: 'Haliaeetus vocifer', sample_type: 'Tecido'},
+                {id: 3, lab_code: 'LAB-2026-003', field_code: 'MHNM-REP-005', species: 'Crocodylus niloticus', sample_type: 'Sangue'},
+                {id: 4, lab_code: 'LAB-2026-004', field_code: 'MHNM-MAM-002', species: 'Loxodonta africana', sample_type: 'Sangue'},
+                {id: 5, lab_code: 'LAB-2026-005', field_code: 'MHNM-MAM-003', species: 'Equus quagga', sample_type: 'Pelo'},
+            ];
+            this.renderSampleOptions(this._samples);
+        }
+    },
+
+    renderSampleOptions(samples) {
+        const sel = document.getElementById('proc_sample_id');
+        if (!sel) return;
+        const current = sel.value;
+        sel.innerHTML = '<option value="">— Selecionar Amostra —</option>';
+        samples.forEach(s => {
+            const o = document.createElement('option');
+            o.value = s.id;
+            o.textContent = `[${s.lab_code || s.field_code || '#'+s.id}] ${s.species || '—'} (${s.sample_type || '—'})`;
+            sel.appendChild(o);
+        });
+        if (current) sel.value = current;
+    },
+
+    filterSamples(q) {
+        const term = q.toLowerCase();
+        const filtered = this._samples.filter(s =>
+            (s.field_code  || '').toLowerCase().includes(term) ||
+            (s.lab_code    || '').toLowerCase().includes(term) ||
+            (s.species     || '').toLowerCase().includes(term)
+        );
+        this.renderSampleOptions(filtered);
+    },
+
+    async fetchStats() {
+        try {
+            const data = await api.get('/processings/stats');
+            const ratioWidth = Math.min((parseFloat(data.avg_ratio_260_280 || 0) / 2) * 100, 100);
+            document.getElementById('processStats').innerHTML = `
+                <div class="px-4">
+                    <p class="text-3xl font-bold dark:text-white mb-1">${data.avg_ratio_260_280 ?? '—'}</p>
+                    <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-3">Média Pureza (260/280)</p>
+                    <div class="w-full bg-gray-100 dark:bg-gray-700 h-2 rounded-full overflow-hidden"><div class="bg-green-500 h-full rounded-full transition-all" style="width:${ratioWidth}%"></div></div>
+                </div>
+                <div class="px-4 pt-6 md:pt-0">
+                    <p class="text-3xl font-bold dark:text-white mb-1">${data.avg_concentration ?? '—'} <span class="text-sm text-gray-400 font-normal">ng/µL</span></p>
+                    <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-3">Conc. Média</p>
+                    <div class="w-full bg-gray-100 dark:bg-gray-700 h-2 rounded-full overflow-hidden"><div class="bg-purple-500 h-full rounded-full" style="width:65%"></div></div>
+                </div>
+                <div class="px-4 pt-6 md:pt-0">
+                    <p class="text-3xl font-bold dark:text-white mb-1">${data.success_rate ?? '—'}%</p>
+                    <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-3">Taxa de Sucesso</p>
+                    <div class="w-full bg-gray-100 dark:bg-gray-700 h-2 rounded-full overflow-hidden"><div class="bg-blue-500 h-full rounded-full transition-all" style="width:${data.success_rate ?? 0}%"></div></div>
+                </div>
+            `;
+        } catch (e) {
+            document.getElementById('processStats').innerHTML = `<div class="col-span-3 text-center text-gray-400 text-sm py-4">Estatísticas indisponíveis.</div>`;
+            console.warn("API de estatísticas de processamento falhou. A usar dados fictícios.", e.message);
+            const data = { avg_ratio_260_280: 1.82, avg_concentration: 112.3, success_rate: 85.7 };
+            const ratioWidth = Math.min((parseFloat(data.avg_ratio_260_280 || 0) / 2) * 100, 100);
+            document.getElementById('processStats').innerHTML = `
+                <div class="px-4">
+                    <p class="text-3xl font-bold dark:text-white mb-1">${data.avg_ratio_260_280 ?? '—'}</p>
+                    <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-3">Média Pureza (260/280)</p>
+                    <div class="w-full bg-gray-100 dark:bg-gray-700 h-2 rounded-full overflow-hidden"><div class="bg-green-500 h-full rounded-full transition-all" style="width:${ratioWidth}%"></div></div>
+                </div>
+                <div class="px-4 pt-6 md:pt-0">
+                    <p class="text-3xl font-bold dark:text-white mb-1">${data.avg_concentration ?? '—'} <span class="text-sm text-gray-400 font-normal">ng/µL</span></p>
+                    <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-3">Conc. Média</p>
+                    <div class="w-full bg-gray-100 dark:bg-gray-700 h-2 rounded-full overflow-hidden"><div class="bg-purple-500 h-full rounded-full" style="width:65%"></div></div>
+                </div>
+                <div class="px-4 pt-6 md:pt-0">
+                    <p class="text-3xl font-bold dark:text-white mb-1">${data.success_rate ?? '—'}%</p>
+                    <p class="text-xs text-gray-500 uppercase tracking-widest font-bold mb-3">Taxa de Sucesso</p>
+                    <div class="w-full bg-gray-100 dark:bg-gray-700 h-2 rounded-full overflow-hidden"><div class="bg-blue-500 h-full rounded-full transition-all" style="width:${data.success_rate ?? 0}%"></div></div>
+                </div>`;
+        }
+    },
+
+    async fetchAll() {
+        const tbody = document.getElementById('processingsTableBody');
+        tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando...</td></tr>`;
+        lucide.createIcons();
+        try {
+            const data = await api.get('/processings');
+            this._data = Array.isArray(data) ? data : (data.data ?? []);
+            this.renderTable();
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-red-500">Erro: ${err.message}</td></tr>`;
+            console.warn("API de processamentos falhou. A usar dados fictícios.", err.message);
+            this._data = [
+                {id: 1, sample_id: 1, created_at: '2026-07-21T10:30:00Z', extraction_type: 'DNA Genómico', protocol: 'Kit Comercial', volume: 50, concentration: 125.5, ratio_260_280: 1.85, lab_notes: 'Extração de rotina, boa qualidade.', technician: { name: 'Maria João' }, sample: { lab_code: 'LAB-2026-001', field_code: 'MHNM-MAM-001', species: 'Panthera leo' } },
+                {id: 2, sample_id: 2, created_at: '2026-07-20T14:00:00Z', extraction_type: 'RNA Total', protocol: 'Fenol-Clorofórmio', volume: 30, concentration: 88.2, ratio_260_280: 1.95, lab_notes: 'Amostra de tecido hepático. RNA íntegro.', technician: { name: 'Carlos M.' }, sample: { lab_code: 'LAB-2026-002', field_code: 'MHNM-AVE-015', species: 'Haliaeetus vocifer' } },
+                {id: 3, sample_id: 3, created_at: '2026-07-19T11:15:00Z', extraction_type: 'DNA Genómico', protocol: 'Salting Out', volume: 100, concentration: 45.1, ratio_260_280: 1.68, lab_notes: 'Baixa concentração. Possível contaminação com proteínas.', technician: { name: 'Ana Paula' }, sample: { lab_code: 'LAB-2026-003', field_code: 'MHNM-REP-005', species: 'Crocodylus niloticus' } },
+                {id: 4, sample_id: 4, created_at: '2026-07-18T16:45:00Z', extraction_type: 'DNA Mitocondrial', protocol: 'Kit Comercial', volume: 50, concentration: 210.0, ratio_260_280: 1.81, lab_notes: 'Amostra de sangue. Tudo OK.', technician: { name: 'Maria João' }, sample: { lab_code: 'LAB-2026-004', field_code: 'MHNM-MAM-002', species: 'Loxodonta africana' } },
+                {id: 5, sample_id: 5, created_at: '2026-07-17T09:00:00Z', extraction_type: 'DNA Genómico', protocol: 'CTAB', volume: 80, concentration: 95.7, ratio_260_280: 2.05, lab_notes: 'Ratio 260/230 um pouco baixo, mas 260/280 está bom. Usável para PCR.', technician: { name: 'Carlos M.' }, sample: { lab_code: 'LAB-2026-005', field_code: 'MHNM-MAM-003', species: 'Equus quagga' } },
+            ];
+            this.renderTable();
+        }
+    },
+
+    renderTable() {
+        const tbody = document.getElementById('processingsTableBody');
+        if (!this._data.length) { tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-400">Nenhum processamento registado.</td></tr>`; return; }
+        tbody.innerHTML = this._data.map(p => {
+            const ratio   = parseFloat(p.ratio_260_280);
+            const quality = !isNaN(ratio)
+                ? (ratio >= 1.8 && ratio <= 2.0
+                    ? '<span class="bg-green-100 text-green-800 px-2.5 py-1 rounded-full text-xs font-bold border border-green-200">Boa</span>'
+                    : '<span class="bg-yellow-100 text-yellow-800 px-2.5 py-1 rounded-full text-xs font-bold border border-yellow-200">Verificar</span>')
+                : '—';
+            // Find sample info from cache
+            const sample = this._samples.find(s => s.id === p.sample_id);
+            const sampleLabel = sample ? `${sample.lab_code || sample.field_code || '#'+p.sample_id}` : `#${p.sample_id || '—'}`;
+            return `<tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                <td class="p-4 dark:text-white font-mono font-medium text-uem-blue">${sampleLabel}</td>
+                <td class="p-4 dark:text-gray-400 text-xs">${p.created_at ? new Date(p.created_at).toLocaleDateString('pt-PT') : '—'}</td>
+                <td class="p-4 dark:text-gray-400">${p.extraction_type || '—'}</td>
+                <td class="p-4 dark:text-gray-400 text-xs">${p.protocol || '—'}</td>
+                <td class="p-4 dark:text-gray-400">${p.user?.name || '—'}</td>
+                <td class="p-4 dark:text-gray-400">${p.concentration ?? '—'} <span class="text-xs text-gray-400">ng/µL</span></td>
+                <td class="p-4">${quality}</td>
+            </tr>`;
+        }).join('');
+        lucide.createIcons();
+    },
+
+    async save() {
+        const sampleId = document.getElementById('proc_sample_id').value;
+        if (!sampleId) { showAlert('Selecione uma amostra.', 'error'); return; }
+        try {
+            const payload = {
+                sample_id:       parseInt(sampleId),
+                extraction_type: document.getElementById('proc_extraction_type').value,
+                protocol:        document.getElementById('proc_protocol').value,
+                volume:          parseFloat(document.getElementById('proc_volume').value)        || null,
+                concentration:   parseFloat(document.getElementById('proc_concentration').value) || null,
+                ratio_260_280:   parseFloat(document.getElementById('proc_ratio').value)         || null,
+                lab_notes:       document.getElementById('proc_notes').value || null,
+            };
+            await api.post('/processings', payload);
+            showAlert('Processamento registado com sucesso!', 'success');
+            document.getElementById('formNovoProcessamento').reset();
+            document.getElementById('proc_sample_search').value = '';
+            this.renderSampleOptions(this._samples);
+            await this.fetchAll();
+            await this.fetchStats();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    }
+};
+
+// ============================================================
+// MODULE: EQUIPMENT — aligned to equipment migration
+// ============================================================
+const equipmentModule = {
+    _data: [],
+
+    async init() { await this.fetchAll(); },
+
+    async fetchAll() {
+        const tbody = document.getElementById('equipmentTableBody');
+        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando...</td></tr>`;
+        lucide.createIcons();
+        try {
+            const data = await api.get('/equipment');
+            this._data = Array.isArray(data) ? data : (data.data ?? []);
+            this.renderTable();
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-500">Erro: ${err.message}</td></tr>`;
+        }
+    },
+
+    renderTable() {
+        const tbody = document.getElementById('equipmentTableBody');
+        if (!this._data.length) { tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-400">Nenhum equipamento registado.</td></tr>`; return; }
+        tbody.innerHTML = this._data.map(e => `
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition ${e.is_active === false ? 'opacity-50' : ''}">
+                <td class="p-4 font-bold dark:text-white">${e.name}</td>
+                <td class="p-4 dark:text-gray-400">${e.type || '—'}</td>
+                <td class="p-4 text-xs font-mono dark:text-gray-400 bg-gray-50 dark:bg-gray-800 px-2">${e.patrimony_id || '—'}</td>
+                <td class="p-4">${statusBadge(e.status, e.is_active !== undefined ? e.is_active : null)}</td>
+                <td class="p-4 text-right flex justify-end gap-2">
+                    ${e.tech_doc_link ? `<a href="${e.tech_doc_link}" target="_blank" class="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition" title="Ver Doc"><i data-lucide="external-link" class="w-4 h-4"></i></a>` : ''}
+                    <button onclick="equipmentModule.openEdit(${e.id})" class="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded-lg transition admin-only" title="Editar"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                    <button onclick="openDeleteModal(${e.id}, 'equipment', 'Eliminar equipamento ${e.name.replace(/'/g,'')}?', () => equipmentModule.delete(${e.id}))" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition admin-only" title="Eliminar"><i data-lucide="trash" class="w-4 h-4"></i></button>
+                </td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+        applyAdminVisibility();
+    },
+
+    async save() {
+        try {
+            const payload = {
+                name:          document.getElementById('equip_name').value.trim(),
+                type:          document.getElementById('equip_type').value.trim(),
+                patrimony_id:  document.getElementById('equip_patrimony').value.trim(),
+                status:        document.getElementById('equip_status').value,
+                tech_doc_link: document.getElementById('equip_doc_link').value || null,
+                is_active:     true,
+            };
+            await api.post('/equipment', payload);
+            closeModal('modalAddEquip');
+            document.getElementById('formAddEquip').reset();
+            showAlert('Equipamento adicionado com sucesso!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    openEdit(id) {
+        const e = this._data.find(x => x.id === id);
+        if (!e) return;
+        document.getElementById('edit_equip_id').value        = e.id;
+        document.getElementById('edit_equip_name').value      = e.name || '';
+        document.getElementById('edit_equip_patrimony').value = e.patrimony_id || '';
+        document.getElementById('edit_equip_status').value    = e.status || 'Operacional';
+        openModal('modalEditEquip');
+    },
+
+    async update() {
+        const id = document.getElementById('edit_equip_id').value;
+        try {
+            await api.put(`/equipment/${id}`, {
+                name:         document.getElementById('edit_equip_name').value,
+                patrimony_id: document.getElementById('edit_equip_patrimony').value,
+                status:       document.getElementById('edit_equip_status').value,
+            });
+            closeModal('modalEditEquip');
+            showAlert('Equipamento atualizado!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    async delete(id) {
+        try {
+            await api.delete(`/equipment/${id}`);
+            showAlert('Equipamento eliminado.', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    }
+};
+
+// ============================================================
+// MODULE: USERS — aligned to users migration
+// ============================================================
+const usersModule = {
+    _data: [],
+
+    async init() {
+        if (!api.isAdmin()) {
+            document.getElementById('usersTableBody').innerHTML = `
+                <tr><td colspan="6" class="p-8 text-center text-gray-400">
+                    <i data-lucide="lock" class="w-8 h-8 mx-auto mb-2 text-gray-300"></i>
+                    <p>Acesso restrito a administradores.</p>
+                </td></tr>`;
+            lucide.createIcons();
+            return;
+        }
+        await this.fetchAll();
+    },
+
+    async fetchAll() {
+        const tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin inline-block mr-2"></i> Carregando...</td></tr>`;
+        lucide.createIcons();
+        try {
+            // NOTE: GET /users is not in the provided routes.
+            // This endpoint should be added to Laravel (Route::get('/users', [UserController::class, 'index'])).
+            const data = await api.get('/users');
+            this._data = Array.isArray(data) ? data : (data.data ?? []);
+            this.renderTable();
+        } catch (err) {
+            if (err.message && err.message.includes('404')) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-yellow-600 text-sm">
+                    <i data-lucide="alert-triangle" class="w-6 h-6 inline mr-2 mb-1"></i>
+                    O endpoint <code class="bg-yellow-50 px-1 rounded font-mono">GET /api/users</code> não está disponível nas rotas Laravel actuais.
+                    Adicione <code class="bg-yellow-50 px-1 rounded font-mono">Route::get('/users', [UserController::class, 'index'])</code> ao ficheiro <code class="font-mono text-xs">api.php</code>.
+                </td></tr>`;
+            } else {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${err.message}</td></tr>`;
+            }
+            lucide.createIcons();
+        }
+    },
+
+    renderTable() {
+        const tbody = document.getElementById('usersTableBody');
+        if (!this._data.length) { tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-400">Nenhum utilizador.</td></tr>`; return; }
+        tbody.innerHTML = this._data.map(u => `
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition ${u.is_active === false ? 'opacity-50' : ''}">
+                <td class="p-4 font-bold dark:text-white">${u.name || '—'}</td>
+                <td class="p-4 font-mono text-xs text-uem-blue dark:text-blue-300">${u.login || '—'}</td>
+                <td class="p-4 dark:text-gray-400 text-xs">${u.email || '—'}</td>
+                <td class="p-4"><span class="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 text-xs font-bold px-2.5 py-1 rounded-full border border-purple-200 dark:border-purple-800">${u.profile || '—'}</span></td>
+                <td class="p-4">${statusBadge(null, u.is_active)}</td>
+                <td class="p-4 text-right flex justify-end gap-2">
+                    <button onclick="usersModule.openEdit(${u.id})" class="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded-lg transition" title="Editar"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                    <button onclick="usersModule.toggleStatus(${u.id})" class="p-1.5 ${u.is_active ? 'text-red-500 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'} rounded-lg transition" title="${u.is_active ? 'Desativar' : 'Ativar'}"><i data-lucide="${u.is_active ? 'user-minus' : 'user-check'}" class="w-4 h-4"></i></button>
+                </td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+    },
+
+    async save() {
+        try {
+            const payload = {
+                name:       document.getElementById('user_name').value.trim(),
+                login:      document.getElementById('user_login').value.trim(),
+                email:      document.getElementById('user_email').value.trim(),
+                profile:    document.getElementById('user_profile').value,
+                expires_at: document.getElementById('user_expires').value || null,
+                password:   document.getElementById('user_password').value,
+                password_confirmation: document.getElementById('user_password').value,
+                is_active:  true,
+            };
+            await api.post('/users', payload);
+            closeModal('modalAddUser');
+            document.getElementById('formAddUser').reset();
+            showAlert('Utilizador criado com sucesso!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    openEdit(id) {
+        const u = this._data.find(x => x.id === id);
+        if (!u) return;
+        document.getElementById('edit_user_id').value      = u.id;
+        document.getElementById('edit_user_name').value    = u.name    || '';
+        document.getElementById('edit_user_login').value   = u.login   || '';
+        document.getElementById('edit_user_email').value   = u.email   || '';
+        document.getElementById('edit_user_profile').value = u.profile || 'Técnico Laboratório';
+        document.getElementById('edit_user_expires').value = u.expires_at || '';
+        openModal('modalEditUser');
+    },
+
+    async update() {
+        const id = document.getElementById('edit_user_id').value;
+        try {
+            await api.put(`/users/${id}`, {
+                name:       document.getElementById('edit_user_name').value,
+                login:      document.getElementById('edit_user_login').value,
+                email:      document.getElementById('edit_user_email').value,
+                profile:    document.getElementById('edit_user_profile').value,
+                expires_at: document.getElementById('edit_user_expires').value || null,
+            });
+            closeModal('modalEditUser');
+            showAlert('Utilizador atualizado!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    },
+
+    async toggleStatus(id) {
+        try {
+            await api.patch(`/users/${id}/toggle-status`);
+            showAlert('Status do utilizador atualizado!', 'success');
+            await this.fetchAll();
+        } catch (err) { showAlert('Erro: ' + err.message, 'error'); }
+    }
+};
+
+// ============================================================
+// MODULE: SEARCH
+// ============================================================
+const searchModule = {
+    _timer: null,
+
+    debounceSearch(q) {
+        clearTimeout(this._timer);
+        const box = document.getElementById('searchResults');
+        if (!q || q.length < 2) { box.classList.add('hidden'); return; }
+        this._timer = setTimeout(() => this.search(q), 400);
+    },
+
+    async search(q) {
+        const box = document.getElementById('searchResults');
+        box.innerHTML = `<div class="p-4 text-sm text-gray-400 flex items-center gap-2"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> A pesquisar...</div>`;
+        box.classList.remove('hidden');
+        lucide.createIcons();
+        try {
+            const data    = await api.get(`/search?q=${encodeURIComponent(q)}`);
+            const results = Array.isArray(data) ? data : (data.results ?? data.data ?? []);
+            if (!results.length) {
+                box.innerHTML = `<div class="p-4 text-sm text-gray-400">Nenhum resultado encontrado.</div>`;
+                return;
+            }
+            box.innerHTML = results.slice(0, 8).map(r => `
+                <div class="p-3 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer border-b dark:border-gray-700 last:border-0" onclick="searchModule.navigateResult('${r.type}', ${r.id})">
+                    <div class="flex items-center gap-2 text-sm">
+                        <span class="text-xs font-bold px-2 py-0.5 rounded ${r.type === 'sample' ? 'bg-green-100 text-green-700' : r.type === 'freezer' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'}">${r.type || '?'}</span>
+                        <span class="font-medium dark:text-white">${r.code || r.name || r.field_code || r.lab_code || '—'}</span>
+                        <span class="text-gray-400 text-xs">${r.description || r.species || ''}</span>
+                    </div>
+                </div>`).join('');
+        } catch (e) {
+            box.innerHTML = `<div class="p-4 text-sm text-red-400">Erro na pesquisa.</div>`;
+        }
+    },
+
+    navigateResult(type, id) {
+        document.getElementById('searchResults').classList.add('hidden');
+        document.getElementById('globalSearch').value = '';
+        if (type === 'sample') { nav('amostras'); }
+        else if (type === 'freezer') { nav('geleiras'); }
+        else if (type === 'equipment') { nav('equipamento'); }
+    }
+};
+
+// Close search on click outside
+document.addEventListener('click', e => {
+    if (!e.target.closest('#globalSearch') && !e.target.closest('#searchResults')) {
+        document.getElementById('searchResults').classList.add('hidden');
+    }
+});
+
+// ============================================================
+// BOOT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+
+    // Check for existing session
+    const token = localStorage.getItem('biobanco_token');
+    const user  = api.getCurrentUser();
+
+    if (token && user) {
+        userModule.renderHeader(user);
+        applyAdminVisibility();
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-container').classList.remove('hidden');
+        dashboardModule.init();
+    }
+
+    // Populate geleira_type select (enum values from migration)
+    const geleiraTypeEl = document.getElementById('geleira_type');
+    if (geleiraTypeEl && !geleiraTypeEl.options.length) {
+        [['processada', 'Amostras Processadas'], ['nao_processada', 'Amostras Não Processadas']].forEach(([v, l]) => {
+            const o = document.createElement('option'); o.value = v; o.textContent = l;
+            geleiraTypeEl.appendChild(o);
+        });
+    }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurações — Biobanco MHN</title>
+
+    <!-- ── Tema: aplicar ANTES do Tailwind para evitar flash branco/escuro ── -->
+    <script>
+        (function () {
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        uem: { green: '#009739', yellow: '#FFD100', red: '#E4002B', blue: '#005A87' },
+                        dark: { bg: '#0f172a', card: '#1e293b', text: '#f1f5f9', muted: '#94a3b8' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['Roboto Mono', 'monospace'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+
+        body { font-family: 'Inter', sans-serif; }
+
+        ::-webkit-scrollbar { width: 6px }
+        ::-webkit-scrollbar-track { background: transparent }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px }
+
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #009739 !important;
+            box-shadow: 0 0 0 2px rgba(0, 151, 57, 0.2)
+        }
+
+        .field {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #f1f5f9;
+            border-radius: 0.75rem;
+            padding: 0.75rem 0.875rem;
+            font-size: 0.875rem;
+            width: 100%;
+            transition: border-color 0.2s
+        }
+        .field::placeholder { color: #475569 }
+
+        .modal-overlay { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(6px) }
+        .modal-open { display: flex !important }
+
+        .strength-bar { height: 4px; border-radius: 2px; transition: width 0.3s, background 0.3s }
+
+        /* Action button hover lift */
+        .action-btn { transition: all 0.18s; cursor: pointer }
+        .action-btn:hover { transform: translateY(-1px) }
+        .action-btn:active { transform: translateY(0) }
+    </style>
+    <link rel="stylesheet" href="theme.css">
+</head>
+
+<body data-page="settings" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white bg-grid">
+    <div class="flex h-full">
+
+        <!-- ══ SIDEBAR — injectada pelo sidebar.js ══ -->
+        <div id="sidebar-container"></div>
+
+        <!-- ===== MAIN ===== -->
+        <div class="flex-1 flex flex-col h-full overflow-hidden">
+
+            <!-- HEADER -->
+            <header class="app-topbar bg-dark-card border-b border-gray-700/50 h-16 px-8 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="app-topbar-icon text-uem-blue">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </div>
+                    <div class="app-topbar-copy min-w-0">
+                        <p class="text-[11px] uppercase tracking-[0.24em] text-sky-300 font-bold">Conta e Sistema</p>
+                        <h2 class="font-bold text-white text-base leading-tight">Configurações</h2>
+                    </div>
+                </div>
+                <div class="app-topbar-user cursor-pointer" onclick="window.location='configuracoes.html'">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                        <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                    </div>
+                    <div class="w-9 h-9 bg-uem-green text-white rounded-full flex items-center justify-center font-bold text-sm shadow-lg shadow-green-900/30"
+                        id="headerUserInitials">?</div>
+                </div>
+            </header>
+
+            <!-- CONTENT -->
+            <main class="app-main flex-1 overflow-y-auto p-8 fade-in">
+                <div class="max-w-6xl mx-auto space-y-6">
+
+                    <div class="app-page-hero">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-[0.24em] text-sky-300 font-bold">Conta e Segurança</p>
+                            <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Configurações</h3>
+                        </div>
+                    </div>
+
+                    <nav role="tablist" class="flex items-center gap-1 border-b border-gray-700/50">
+                        <button id="tabbtn-conta" onclick="showSettingsTab('conta')" class="tab-btn settings-tab-btn tab-active px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px">Conta</button>
+                        <button id="tabbtn-sistema" onclick="showSettingsTab('sistema')" class="tab-btn settings-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px">Sistema</button>
+                        <button id="tabbtn-suporte" onclick="showSettingsTab('suporte')" class="tab-btn settings-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px">Suporte</button>
+                    </nav>
+
+                    <div id="tab-conta" class="settings-tab-panel">
+                    <!-- ── CARD: Meu Perfil ── -->
+                    <section class="settings-card">
+                        <div class="settings-card-header">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="user-circle-2" class="w-4 h-4 text-gray-500"></i>
+                                <h3 class="font-semibold text-white text-sm">Conta Actual</h3>
+                            </div>
+                            <span class="text-[10px] uppercase tracking-[0.18em] text-gray-500 font-bold">Preferências</span>
+                        </div>
+                        <div class="settings-card-body">
+                            <div class="settings-summary">
+                                <div class="w-16 h-16 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-green-900/30 shrink-0"
+                                    id="profileAvatar">?</div>
+                                <div class="settings-summary-copy">
+                                    <h4 class="text-xl font-bold text-white leading-tight" id="profileName">—</h4>
+                                    <p class="text-sm text-gray-400 mt-1" id="profileEmail">—</p>
+                                    <div class="settings-pills">
+                                        <span class="settings-pill" id="profileIdBadge">ID: —</span>
+                                        <span class="settings-pill" id="profileRoleBadge">—</span>
+                                        <span class="settings-pill" id="profileLoginBadge">@—</span>
+                                        <span class="settings-pill" id="profilePermsBadge">— permissões</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="settings-action-list">
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Tema da interface</h4>
+                                    </div>
+                                    <button onclick="onToggleTheme()" id="themeBtn"
+                                        class="action-btn app-btn-secondary flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold min-w-[13rem]">
+                                        <i data-lucide="moon" class="w-4 h-4 text-gray-400" id="themeIcon"></i>
+                                        <span id="themeLabel">Modo Escuro</span>
+                                    </button>
+                                </div>
+
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Segurança da conta</h4>
+                                    </div>
+                                    <button onclick="openModal('modalPassword')"
+                                        class="action-btn app-btn-secondary flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold min-w-[13rem]">
+                                        <i data-lucide="key-round" class="w-4 h-4 text-gray-400"></i>
+                                        Alterar Senha
+                                    </button>
+                                </div>
+
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Encerrar sessão</h4>
+                                    </div>
+                                    <button onclick="openModal('modalLogout')"
+                                        class="action-btn flex items-center justify-center gap-2.5 bg-uem-red/10 border border-uem-red/40 hover:bg-uem-red/20 text-uem-red px-4 py-3 rounded-xl text-sm font-bold min-w-[13rem]">
+                                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                                        Encerrar Sessão
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    </div>
+
+                    <div id="tab-suporte" class="settings-tab-panel hidden">
+                    <!-- ── CARD: Sistema & Suporte ── -->
+                    <section class="settings-card">
+                        <div class="settings-card-header">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-gray-500"></i>
+                                <h3 class="font-semibold text-white text-sm">Operação & Suporte</h3>
+                            </div>
+                            <span class="text-[10px] uppercase tracking-[0.18em] text-gray-500 font-bold">Acções</span>
+                        </div>
+                        <div class="settings-card-body">
+                            <div class="settings-action-list">
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Backup do ambiente</h4>
+                                    </div>
+                                    <button onclick="doBackup()"
+                                        class="action-btn flex items-center justify-center gap-3 bg-uem-blue hover:bg-blue-700 text-white px-5 py-3 rounded-xl text-sm font-bold shadow-lg shadow-blue-900/30 min-w-[13rem]">
+                                        <i data-lucide="database-backup" class="w-5 h-5"></i>
+                                        <span>Fazer Backup</span>
+                                    </button>
+                                </div>
+
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Contacto com suporte</h4>
+                                    </div>
+                                    <button onclick="openModal('modalSupport')"
+                                        class="action-btn app-btn-secondary flex items-center justify-center gap-3 px-5 py-3 rounded-xl text-sm font-semibold min-w-[13rem]">
+                                        <i data-lucide="message-circle" class="w-5 h-5 text-gray-400"></i>
+                                        Contactar Suporte
+                                    </button>
+                                </div>
+
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Email de suporte</h4>
+                                    </div>
+                                    <a href="mailto:biobanco@museu.gov.mz"
+                                        class="action-btn app-btn-secondary flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold min-w-[13rem]">
+                                        <i data-lucide="mail" class="w-4 h-4 text-gray-400"></i>
+                                        biobanco@museu.gov.mz
+                                    </a>
+                                </div>
+
+                                <div class="settings-action-row">
+                                    <div class="settings-action-copy">
+                                        <h4>Reportar problema</h4>
+                                    </div>
+                                    <a href="problemas.html"
+                                        class="action-btn app-btn-secondary flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold min-w-[13rem]">
+                                        <i data-lucide="alert-triangle" class="w-4 h-4 text-gray-400"></i>
+                                        Abrir Problemas
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    </div>
+
+                    <div id="tab-sistema" class="settings-tab-panel hidden">
+                    <!-- ── CARD: Informação do Sistema ── -->
+                    <section class="settings-card">
+                        <div class="settings-card-header">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="info" class="w-4 h-4 text-gray-500"></i>
+                                <h3 class="font-semibold text-white text-sm">Estado do Ambiente</h3>
+                            </div>
+                            <span class="text-[10px] uppercase tracking-[0.18em] text-gray-500 font-bold">Monitorização</span>
+                        </div>
+                        <div class="settings-card-body">
+                            <div class="settings-meta-list">
+                                <div class="settings-meta-row">
+                                    <div class="settings-meta-copy">
+                                        <h4>Versão do sistema</h4>
+                                    </div>
+                                    <div class="settings-meta-value">v2.3 MPA</div>
+                                </div>
+
+                                <div class="settings-meta-row">
+                                    <div class="settings-meta-copy">
+                                        <h4>Servidor</h4>
+                                    </div>
+                                    <div class="settings-meta-value"><span id="sysHost">—</span></div>
+                                </div>
+
+                                <div class="settings-meta-row">
+                                    <div class="settings-meta-copy">
+                                        <h4>Ligação com a API</h4>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="settings-meta-value">
+                                            <span class="inline-flex items-center gap-2">
+                                                <span class="w-2.5 h-2.5 rounded-full bg-gray-500 shrink-0" id="apiDot"></span>
+                                                <span id="apiStatusText">—</span>
+                                            </span>
+                                        </div>
+                                        <button onclick="pingApi()"
+                                            class="app-btn-secondary flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap">
+                                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                            Testar ligação
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="settings-meta-row">
+                                    <div class="settings-meta-copy">
+                                        <h4>Validade do acesso</h4>
+                                    </div>
+                                    <div class="settings-meta-value"><span id="sysExpiry">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ===== MODAL: Alterar Senha ===== -->
+    <div id="modalPassword" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-md bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="h-1 bg-gradient-to-r from-uem-green via-uem-yellow to-uem-red"></div>
+            <div class="app-modal-body">
+                <div class="app-modal-header">
+                    <div class="app-modal-copy">
+                        <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                            <i data-lucide="key-round" class="w-5 h-5 text-uem-blue"></i> Alterar Senha
+                        </h3>
+                        <p class="text-sm text-gray-500 mt-1">Actualize a senha da conta com validação visual e confirmação imediata.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div id="passToast" class="hidden mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2"></div>
+                <form id="formPassword" novalidate class="app-modal-section space-y-4">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Senha Actual *</label>
+                        <div class="relative">
+                            <input type="password" id="cur_pass" placeholder="••••••••" class="field pr-10"
+                                autocomplete="current-password" required>
+                            <button type="button" onclick="toggleVis('cur_pass', this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Nova Senha *</label>
+                        <div class="relative">
+                            <input type="password" id="new_pass" placeholder="Mínimo 8 caracteres" class="field pr-10"
+                                autocomplete="new-password" required oninput="checkStrength(this.value)">
+                            <button type="button" onclick="toggleVis('new_pass', this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="mt-2 h-1.5 bg-gray-700/60 rounded-full overflow-hidden">
+                            <div id="strengthBar" class="strength-bar h-full" style="width:0%;background:#334155"></div>
+                        </div>
+                        <p id="strengthLabel" class="text-[10px] mt-1 text-gray-600"></p>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Confirmar Nova Senha *</label>
+                        <div class="relative">
+                            <input type="password" id="confirm_pass" placeholder="Repita a nova senha" class="field pr-10"
+                                autocomplete="new-password" required oninput="checkMatch()">
+                            <button type="button" onclick="toggleVis('confirm_pass', this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p id="matchLabel" class="text-[10px] mt-1 text-gray-600"></p>
+                    </div>
+                    <div class="app-modal-footer">
+                        <button type="button" onclick="closeModal()"
+                            class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                        <button type="submit"
+                            class="bg-uem-blue hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4"></i><span id="passBtnTxt">Alterar Senha</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL: Encerrar Sessão ===== -->
+    <div id="modalLogout" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-sm bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="app-modal-body">
+            <div class="app-modal-header">
+                <div class="app-modal-copy">
+                    <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                        <i data-lucide="log-out" class="w-5 h-5 text-red-400"></i>
+                        Encerrar Sessão
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-1">Será redirecionado para o login e a sessão local será encerrada com segurança.</p>
+                </div>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="app-modal-section">
+                <p class="text-sm text-gray-400">Tem a certeza que deseja terminar a sessão actual?</p>
+            </div>
+            <div class="app-modal-footer mt-4">
+                <button onclick="closeModal()"
+                    class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                <!-- auth.logout() — substitui doLogout() manual -->
+                <button onclick="auth.logout()"
+                    class="bg-uem-red hover:bg-red-700 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Encerrar
+                </button>
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL: Suporte ===== -->
+    <div id="modalSupport" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="app-modal-shell app-modal-md bg-dark-card border border-gray-700 shadow-2xl">
+            <div class="h-1 bg-gradient-to-r from-uem-green via-uem-yellow to-uem-red"></div>
+            <div class="app-modal-body">
+                <div class="app-modal-header">
+                    <div class="app-modal-copy">
+                        <h3 class="font-bold text-white text-lg flex items-center gap-2">
+                            <i data-lucide="message-circle" class="w-5 h-5 text-gray-400"></i> Contactar Suporte UEM
+                        </h3>
+                        <p class="text-sm text-gray-500 mt-1">Envie contexto suficiente para que a equipa responda mais rápido e com menos retrabalho.</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition shrink-0">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div id="supportToast" class="hidden mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2"></div>
+                <form id="formSupport" novalidate class="app-modal-section space-y-4">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Tipo de Pedido *</label>
+                        <select id="support_subject" class="field bg-dark-bg">
+                            <option value="">— Seleccione —</option>
+                            <option value="bug">Erro / Bug no sistema</option>
+                            <option value="access">Problema de acesso / conta</option>
+                            <option value="data">Questão sobre dados</option>
+                            <option value="feature">Sugestão de funcionalidade</option>
+                            <option value="other">Outro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5 block">Mensagem *</label>
+                        <textarea id="support_message" rows="4"
+                            placeholder="Descreva o problema com o máximo de detalhe..."
+                            class="field resize-none"></textarea>
+                    </div>
+                    <div class="flex items-center gap-3 p-3 bg-gray-800/40 rounded-xl">
+                        <i data-lucide="mail" class="w-4 h-4 text-gray-500 shrink-0"></i>
+                        <div>
+                            <p class="text-[10px] text-gray-500">Resposta para:</p>
+                            <p class="text-sm text-white font-semibold" id="supportEmail">—</p>
+                        </div>
+                    </div>
+                    <div class="app-modal-footer">
+                        <button type="button" onclick="closeModal()"
+                            class="app-btn-secondary py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+                        <button type="submit"
+                            class="bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4"></i><span id="supportBtnTxt">Enviar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL: Backup ===== -->
+    <div id="modalBackup" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="bg-dark-card border border-gray-700 rounded-2xl p-8 max-w-sm w-full shadow-2xl text-center">
+            <!-- Loading -->
+            <div id="backupLoading">
+                <div class="w-16 h-16 bg-uem-blue/10 border border-blue-700/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="loader-2" class="w-8 h-8 text-uem-blue animate-spin"></i>
+                </div>
+                <h3 class="font-bold text-white mb-1">A criar backup…</h3>
+                <p class="text-sm text-gray-500">Aguarde alguns segundos.</p>
+            </div>
+            <!-- Concluído -->
+            <div id="backupDone" class="hidden">
+                <div class="w-16 h-16 bg-green-900/30 border border-green-700/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="check-circle" class="w-8 h-8 text-green-400"></i>
+                </div>
+                <h3 class="font-bold text-white mb-1">Backup concluído!</h3>
+                <p class="text-xs font-mono text-gray-400 mt-1 mb-1" id="backupFile">—</p>
+                <p class="text-xs text-gray-600 mb-5" id="backupTime">—</p>
+                <button onclick="closeModal()"
+                    class="w-full bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Fechar</button>
+            </div>
+            <!-- Erro -->
+            <div id="backupFail" class="hidden">
+                <div class="w-16 h-16 bg-red-950/40 border border-red-900/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="alert-circle" class="w-8 h-8 text-red-400"></i>
+                </div>
+                <h3 class="font-bold text-white mb-1">Erro no Backup</h3>
+                <p class="text-sm text-gray-500 mb-5">Não foi possível completar o backup.</p>
+                <button onclick="closeModal()"
+                    class="w-full bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SCRIPTS — auth.js ANTES de sidebar.js (obrigatório) ===== -->
+    <script src="auth.js?v=api-origin-20260520"></script>
+    <script src="sidebar.js?v=api-origin-20260520"></script>
+    <script>
+
+    /* ════════════════════════════════════════
+       MODAIS — função genérica
+       (sidebar.js também chama openModal('modalLogout'))
+    ════════════════════════════════════════ */
+    function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('modal-open');
+        lucide.createIcons();
+    }
+
+    function closeModal() {
+        document.querySelectorAll('[id^="modal"]').forEach(m => {
+            m.classList.add('hidden');
+            m.classList.remove('modal-open');
+        });
+    }
+
+    /* ════════════════════════════════════════
+       TEMA — botão desta página
+       toggleTheme() é exposto globalmente pelo sidebar.js.
+       onToggleTheme() chama-o e depois sincroniza o
+       ícone+label do botão com o estado real do <html>.
+    ════════════════════════════════════════ */
+    function onToggleTheme() {
+        toggleTheme(); // delega no sidebar.js
+        syncThemeBtn();
+    }
+
+    /** Lê o estado actual de dark/light e actualiza ícone+label do botão. */
+    function syncThemeBtn() {
+        const dark  = document.documentElement.classList.contains('dark');
+        const icon  = document.getElementById('themeIcon');
+        const label = document.getElementById('themeLabel');
+        if (!icon || !label) return;
+        icon.setAttribute('data-lucide', dark ? 'moon' : 'sun');
+        label.textContent = dark ? 'Modo Escuro' : 'Modo Claro';
+        lucide.createIcons();
+    }
+
+    /* ════════════════════════════════════════
+       PERFIL — elementos específicos desta página
+       headerUser* já são preenchidos pelo auth.js;
+       aqui só preenchemos os elementos exclusivos
+       de configuracoes.html.
+    ════════════════════════════════════════ */
+    function loadProfile() {
+        const user = auth.getUser();
+        if (!user) return;
+
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        const initials = user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+        setTxt('profileAvatar',    initials);
+        setTxt('profileName',      user.name);
+        setTxt('profileEmail',     user.email || ('@' + user.login));
+        setTxt('profileIdBadge',   'ID: USR-' + String(user.id || '001').padStart(3, '0'));
+        setTxt('profileRoleBadge', user.profile);
+        setTxt('supportEmail',     user.email || (user.login + '@mhn.uem.mz'));
+        setTxt('profileLoginBadge', '@' + user.login);
+        setTxt('profilePermsBadge', (Array.isArray(user.permissions) ? user.permissions.length : 0) + ' permissões');
+        setTxt('sysHost',           window.location.host || '—');
+        setTxt('sysSession',       new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }));
+
+        const expiryEl = document.getElementById('sysExpiry');
+        if (expiryEl) {
+            if (user.expires_at) {
+                const expired = new Date(user.expires_at) < new Date();
+                expiryEl.textContent  = user.expires_at.split('T')[0];
+                expiryEl.className    = 'text-sm font-semibold font-mono ' + (expired ? 'text-red-400' : 'text-green-400');
+            } else {
+                expiryEl.textContent = 'Ilimitada';
+                expiryEl.className   = 'text-sm font-semibold font-mono text-green-400';
+            }
+        }
+    }
+
+    /* ════════════════════════════════════════
+       PING API
+    ════════════════════════════════════════ */
+    async function pingApi() {
+        const dot = document.getElementById('apiDot');
+        const txt = document.getElementById('apiStatusText');
+        dot.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0';
+        txt.textContent = 'A testar…';
+        txt.className   = 'text-sm text-yellow-400';
+        try {
+            const start = Date.now();
+            await api.get('/users?per_page=1');
+            const ms = Date.now() - start;
+            dot.className   = 'w-2 h-2 rounded-full bg-green-400 animate-pulse shrink-0';
+            txt.textContent = `Online (${ms}ms)`;
+            txt.className   = 'text-sm text-green-400 font-semibold';
+        } catch {
+            dot.className   = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+            txt.textContent = 'Offline';
+            txt.className   = 'text-sm text-red-400 font-semibold';
+        }
+    }
+
+    /* ════════════════════════════════════════
+       BACKUP
+    ════════════════════════════════════════ */
+    async function doBackup() {
+        openModal('modalBackup');
+        document.getElementById('backupLoading').classList.remove('hidden');
+        document.getElementById('backupDone').classList.add('hidden');
+        document.getElementById('backupFail').classList.add('hidden');
+
+        const today = new Date().toISOString().substring(0, 10);
+        const fname = `biobanco_backup_${today}.json`;
+
+        try {
+            // Tentar endpoint de backup dedicado
+            const res  = await api.post('/backup', {});
+            const data = await res.json();
+            if (!res.ok) throw new Error();
+            document.getElementById('backupFile').textContent = data.filename || fname;
+            document.getElementById('backupTime').textContent = 'Criado em: ' + (data.created_at || new Date().toLocaleString('pt-PT'));
+            _showBackupDone();
+        } catch {
+            // Fallback: exportação JSON via cliente
+            try {
+                const res  = await api.get('/samples?per_page=9999');
+                const data = await res.json();
+                const payload = {
+                    backup_date: new Date().toISOString(),
+                    version: 'v2.0',
+                    samples: data.data || data
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url  = URL.createObjectURL(blob);
+                const a    = document.createElement('a');
+                a.href = url; a.download = fname; a.click();
+                URL.revokeObjectURL(url);
+                document.getElementById('backupFile').textContent = fname;
+                document.getElementById('backupTime').textContent = 'Criado em: ' + new Date().toLocaleString('pt-PT');
+                _showBackupDone();
+            } catch {
+                document.getElementById('backupLoading').classList.add('hidden');
+                document.getElementById('backupFail').classList.remove('hidden');
+                lucide.createIcons();
+            }
+        }
+    }
+
+    function _showBackupDone() {
+        document.getElementById('backupLoading').classList.add('hidden');
+        document.getElementById('backupDone').classList.remove('hidden');
+        lucide.createIcons();
+    }
+
+    /* ════════════════════════════════════════
+       ALTERAR SENHA
+       Rota corrigida: POST /change-password
+       (sem prefixo /auth/ — ver routes/api.php)
+    ════════════════════════════════════════ */
+    document.getElementById('formPassword').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const cur = document.getElementById('cur_pass').value;
+        const nw  = document.getElementById('new_pass').value;
+        const cf  = document.getElementById('confirm_pass').value;
+
+        if (!cur || !nw || !cf)  { showToast('passToast', 'error', 'Preencha todos os campos.'); return; }
+        if (nw.length < 8)       { showToast('passToast', 'error', 'A nova senha deve ter mínimo 8 caracteres.'); return; }
+        if (nw !== cf)           { showToast('passToast', 'error', 'As senhas não coincidem.'); return; }
+
+        const btn  = document.getElementById('passBtnTxt');
+        const orig = btn.textContent;
+        btn.textContent = 'A alterar…';
+
+        try {
+            // Rota correcta: POST /api/change-password (routes/api.php linha 18)
+            const res  = await api.post('/change-password', {
+                current_password:      cur,
+                new_password:          nw,
+                new_password_confirmation: cf
+            });
+            const data = await res.json();
+            if (!res.ok) { showToast('passToast', 'error', data.message || 'Senha actual incorrecta.'); return; }
+            showToast('passToast', 'success', 'Senha alterada com sucesso! A redirecionar em 3 s…');
+            this.reset();
+            document.getElementById('strengthBar').style.width = '0';
+            document.getElementById('strengthLabel').textContent = '';
+            // Fazer logout após alteração de senha — forçar novo login
+            setTimeout(() => auth.logout(), 3000);
+        } catch {
+            showToast('passToast', 'error', 'Erro de ligação ao servidor.');
+        } finally {
+            btn.textContent = orig;
+        }
+    });
+
+    /* ════════════════════════════════════════
+       SUPORTE
+    ════════════════════════════════════════ */
+    document.getElementById('formSupport').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const subject = document.getElementById('support_subject').value;
+        const message = document.getElementById('support_message').value.trim();
+
+        if (!subject) { showToast('supportToast', 'error', 'Seleccione o tipo de pedido.'); return; }
+        if (!message) { showToast('supportToast', 'error', 'Escreva uma mensagem.'); return; }
+
+        const btn  = document.getElementById('supportBtnTxt');
+        const orig = btn.textContent;
+        btn.textContent = 'A enviar…';
+
+        try {
+            if (subject === 'bug' || subject === 'other') {
+                const typeMap = {
+                    bug: 'Sistema',
+                    other: 'Outro'
+                };
+                const res = await api.post('/problems', {
+                    type: typeMap[subject] || 'Ocorrência técnica',
+                    description: message
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Falha ao registar problema');
+                showToast('supportToast', 'success', 'Problema técnico registado com sucesso.');
+                this.reset();
+                return;
+            }
+
+            throw new Error('mailto');
+        } catch {
+            const labels = { bug: 'Erro/Bug', access: 'Problema de acesso', data: 'Dados', feature: 'Sugestão', other: 'Outro' };
+            const user   = auth.getUser();
+            const mailto = `mailto:suporte@mhn.uem.mz?subject=[Biobanco] ${labels[subject] || subject}&body=${encodeURIComponent(message + '\n\n— ' + (user?.name || '') + '  (' + (user?.login || '') + ')')}`;
+            window.open(mailto, '_blank');
+            showToast('supportToast', 'success', 'Cliente de email aberto. Endereço: suporte@mhn.uem.mz');
+        } finally {
+            btn.textContent = orig;
+        }
+    });
+
+    /* ════════════════════════════════════════
+       HELPERS DE PASSWORD
+    ════════════════════════════════════════ */
+    function checkStrength(val) {
+        let s = 0;
+        if (val.length >= 8)            s++;
+        if (val.length >= 12)           s++;
+        if (/[A-Z]/.test(val))          s++;
+        if (/[0-9]/.test(val))          s++;
+        if (/[^A-Za-z0-9]/.test(val))   s++;
+        const pct    = [0, 20, 40, 65, 85, 100][s];
+        const colors = ['#334155', '#ef4444', '#f97316', '#eab308', '#4ade80', '#009739'];
+        const labels = ['', 'Muito fraca', 'Fraca', 'Razoável', 'Boa', 'Excelente'];
+        const clss   = ['', 'text-red-400', 'text-orange-400', 'text-yellow-400', 'text-green-400', 'text-green-400'];
+        const bar    = document.getElementById('strengthBar');
+        bar.style.width      = pct + '%';
+        bar.style.background = colors[s];
+        const lbl = document.getElementById('strengthLabel');
+        lbl.textContent = labels[s];
+        lbl.className   = 'text-[10px] mt-1 ' + (clss[s] || '');
+    }
+
+    function checkMatch() {
+        const nw = document.getElementById('new_pass').value;
+        const cf = document.getElementById('confirm_pass').value;
+        if (!cf) return;
+        const lbl = document.getElementById('matchLabel');
+        lbl.textContent = nw === cf ? '✓ Senhas coincidem' : '✗ Senhas não coincidem';
+        lbl.className   = 'text-[10px] mt-1 ' + (nw === cf ? 'text-green-400' : 'text-red-400');
+    }
+
+    function toggleVis(id, btn) {
+        const inp = document.getElementById(id);
+        inp.type  = inp.type === 'password' ? 'text' : 'password';
+        btn.querySelector('i').setAttribute('data-lucide', inp.type === 'password' ? 'eye' : 'eye-off');
+        lucide.createIcons();
+    }
+
+    /* ════════════════════════════════════════
+       TOAST
+    ════════════════════════════════════════ */
+    function showToast(elId, type, msg) {
+        const el = document.getElementById(elId);
+        el.className = `mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2 ${
+            type === 'success'
+                ? 'bg-green-950/60 border border-green-800/50 text-green-400'
+                : 'bg-red-950/60 border border-red-800/50 text-red-400'
+        }`;
+        el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 mt-0.5 shrink-0"></i><span>${msg}</span>`;
+        el.classList.remove('hidden');
+        lucide.createIcons();
+        if (window.showAppToast) window.showAppToast(type, msg);
+        if (type === 'success') setTimeout(() => el.classList.add('hidden'), 6000);
+    }
+
+    /* ════════════════════════════════════════
+       BOOT
+    ════════════════════════════════════════ */
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+
+        // Fechar ao clicar fora
+        document.querySelectorAll('[id^="modal"]').forEach(m =>
+            m.addEventListener('click', e => { if (e.target === m) closeModal(); })
+        );
+
+        // Sincronizar botão de tema com o estado actual
+        // (o tema já foi aplicado pela IIFE no <head> antes do render)
+        syncThemeBtn();
+
+        // Preencher dados do perfil e iniciar ping
+        loadProfile();
+        pingApi();
+    });
+
+    // ── Separadores das Configurações ──
+    function showSettingsTab(name) {
+        document.querySelectorAll('.settings-tab-panel').forEach(p => p.classList.add('hidden'));
+        const panel = document.getElementById('tab-' + name);
+        if (panel) panel.classList.remove('hidden');
+        document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('tab-active'));
+        const btn = document.getElementById('tabbtn-' + name);
+        if (btn) btn.classList.add('tab-active');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+    window.showSettingsTab = showSettingsTab;
+
+    </script>
+</body>
+
+</html>

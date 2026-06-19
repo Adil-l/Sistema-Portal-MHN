@@ -1,0 +1,241 @@
+.
+├── app
+│   ├── Console
+│   │   └── Commands
+│   ├── Http
+│   │   └── Controllers
+│   ├── Mail
+│   │   ├── InboxReplyMail.php
+│   │   └── LoanReminderMail.php
+│   ├── Models
+│   │   ├── Article.php
+│   │   ├── AuditLog.php
+│   │   ├── ContactRequest.php
+│   │   ├── ContactRequestReply.php
+│   │   ├── Container.php
+│   │   ├── ContractTerm.php
+│   │   ├── Donation.php
+│   │   ├── Equipment.php
+│   │   ├── Freezer.php
+│   │   ├── Gallery.php
+│   │   ├── Loan.php
+│   │   ├── NewsInlineImage.php
+│   │   ├── News.php
+│   │   ├── ProblemReport.php
+│   │   ├── Processing.php
+│   │   ├── Sample.php
+│   │   ├── User.php
+│   │   └── WebsiteSetting.php
+│   ├── Providers
+│   │   └── AppServiceProvider.php
+│   └── Support
+│       ├── AuditLogger.php
+│       ├── MediaUrl.php
+│       └── RichTextSanitizer.php
+├── artisan
+├── bootstrap
+│   ├── app.php
+│   ├── cache
+│   │   ├── packages.php
+│   │   └── services.php
+│   └── providers.php
+├── composer.json
+├── composer.lock
+├── config
+│   ├── app.php
+│   ├── auth.php
+│   ├── cache.php
+│   ├── cors.php
+│   ├── database.php
+│   ├── filesystems.php
+│   ├── logging.php
+│   ├── mail.php
+│   ├── permission.php
+│   ├── queue.php
+│   ├── sanctum.php
+│   ├── services.php
+│   └── session.php
+├── config.php
+├── database
+│   ├── database.sqlite
+│   ├── factories
+│   │   └── UserFactory.php
+│   ├── migrations
+│   │   ├── 0001_01_01_000000_create_users_table.php
+│   │   ├── 0001_01_01_000001_create_cache_table.php
+│   │   ├── 0001_01_01_000002_create_jobs_table.php
+│   │   ├── 2026_02_15_134525_create_permission_tables.php
+│   │   ├── 2026_02_15_135448_create_personal_access_tokens_table.php
+│   │   ├── 2026_02_15_140756_create_equipment_table.php
+│   │   ├── 2026_02_15_162441_create_freezers_table.php
+│   │   ├── 2026_02_15_162530_create_containers_table.php
+│   │   ├── 2026_02_15_164441_create_samples_table.php
+│   │   ├── 2026_02_15_165141_create_processings_table.php
+│   │   ├── 2026_03_12_202201_add_is_published_to_samples_table.php
+│   │   ├── 2026_03_12_202202_create_news_table.php
+│   │   ├── 2026_03_12_202203_create_gallery_table.php
+│   │   ├── 2026_03_12_202204_create_articles_table.php
+│   │   ├── 2026_03_12_202205_create_contact_requests_table.php
+│   │   ├── 2026_03_13_000001_add_image_to_samples_table.php
+│   │   ├── 2026_03_15_132432_add_description_to_articles_table.php
+│   │   ├── 2026_04_08_010000_add_sample_other_and_location_detail_to_samples_table.php
+│   │   ├── 2026_04_08_010100_create_audit_logs_table.php
+│   │   ├── 2026_04_08_010200_create_problem_reports_table.php
+│   │   ├── 2026_04_08_010300_create_contract_terms_table.php
+│   │   ├── 2026_04_08_010400_add_operational_permissions.php
+│   │   ├── 2026_04_08_020000_add_editorial_fields_to_news_and_articles.php
+│   │   ├── 2026_04_08_160000_add_album_title_to_gallery_table.php
+│   │   ├── 2026_04_09_050000_add_layout_template_to_news.php
+│   │   ├── 2026_04_09_060000_add_story_media_and_font_sizes_to_news.php
+│   │   ├── 2026_04_09_070000_add_inline_images_order_to_news.php
+│   │   ├── 2026_04_09_080000_add_title_font_size_to_news.php
+│   │   ├── 2026_04_09_090000_add_inline_images_size_to_news.php
+│   │   ├── 2026_04_09_100000_add_inline_image_metadata_to_news.php
+│   │   ├── 2026_04_09_110000_add_inline_image_insert_after_to_news.php
+│   │   ├── 2026_04_09_120000_create_news_inline_images_table.php
+│   │   ├── 2026_04_09_130000_upgrade_contact_requests_for_inbox_workflow.php
+│   │   ├── 2026_05_18_000001_add_geolocation_to_freezers_table.php
+│   │   ├── 2026_05_18_000001_create_loans_table.php
+│   │   ├── 2026_05_18_000002_create_loan_sample_table.php
+│   │   ├── 2026_05_18_000003_create_donations_table.php
+│   │   ├── 2026_05_19_101426_add_contact_fields_to_loans_table.php
+│   │   ├── 2026_05_19_101427_add_contact_fields_to_donations_table.php
+│   │   ├── 2026_05_19_102706_add_file_fields_to_loans_and_donations_table.php
+│   │   ├── 2026_05_19_192331_add_geo_and_unit_to_samples_table.php
+│   │   ├── 2026_05_19_192332_add_dna_sequence_to_loans_table.php
+│   │   ├── 2026_05_19_192332_create_website_settings_table.php
+│   │   ├── 2026_05_20_193015_add_image_to_articles.php
+│   │   ├── 2026_05_20_193015_add_visibility_settings_to_samples.php
+│   │   └── 2026_05_21_092841_add_notes_to_equipment_table.php
+│   └── seeders
+│       ├── BiobancoSeeder.php
+│       ├── DatabaseSeeder.php
+│       ├── DevDataSeeder.php
+│       ├── FullSystemSeeder.php
+│       ├── RoleAndPermissionSeeder.php
+│       ├── UserSeeder.php
+│       └── WebsiteDemoContentSeeder.php
+├── docker
+│   ├── nginx
+│   │   ├── biobanco.conf
+│   │   └── nginx.conf
+│   ├── php
+│   │   ├── opcache.ini
+│   │   └── php.ini
+│   ├── start.sh
+│   └── supervisor
+│       └── supervisord.conf
+├── docker-compose.yml
+├── Dockerfile
+├── estrutura.txt
+├── frontend
+│   ├── amostrasAntigo.html
+│   ├── amostras.html
+│   ├── auth.js
+│   ├── biobanco.html
+│   ├── configuracoes.html
+│   ├── contratos.html
+│   ├── dashboard.html
+│   ├── equipamentos.html
+│   ├── geleiras.html
+│   ├── image-placeholder.svg
+│   ├── index.html
+│   ├── INTEGRACAO.md
+│   ├── problemas.html
+│   ├── processamento.html
+│   ├── relatorios.html
+│   ├── sidebar.js
+│   ├── theme.css
+│   ├── utilizadores.html
+│   └── website.html
+├── index.php
+├── package.json
+├── package-lock.json
+├── phpunit.xml
+├── public
+│   ├── amostrasAntigo.html
+│   ├── amostras.html
+│   ├── assets
+│   │   └── WhatsApp Image 2026-06-16 at 8.41.51 AM.png
+│   ├── auth.js
+│   ├── biobanco.html
+│   ├── configuracoes.html
+│   ├── contratos.html
+│   ├── dashboard.html
+│   ├── equipamentos.html
+│   ├── favicon.ico
+│   ├── geleiras.html
+│   ├── image-placeholder.svg
+│   ├── index.html
+│   ├── index.php
+│   ├── INTEGRACAO.md
+│   ├── problemas.html
+│   ├── processamento.html
+│   ├── relatorios.html
+│   ├── robots.txt
+│   ├── sidebar.js
+│   ├── storage -> /home/sheltonheitor/Downloads/BioBanco_Museu 2/BioBanco_Museu/BioBanco_Museu/biobanco-api/storage/app/public
+│   ├── theme.css
+│   ├── utilizadores.html
+│   └── website.html
+├── README.md
+├── resources
+│   ├── css
+│   │   └── app.css
+│   ├── js
+│   │   ├── app.js
+│   │   └── bootstrap.js
+│   └── views
+│       ├── mail
+│       ├── reports
+│       └── welcome.blade.php
+├── routes
+│   ├── api.php
+│   ├── console.php
+│   └── web.php
+├── scripts
+│   ├── start-dev-mariadb.sh
+│   └── stop-dev-mariadb.sh
+├── storage
+│   ├── app
+│   │   ├── private
+│   │   ├── public
+│   │   └── purifier
+│   ├── dev-mariadb
+│   │   ├── aria_log.00000001
+│   │   ├── aria_log_control
+│   │   ├── biobanco
+│   │   ├── ddl_recovery-backup.log
+│   │   ├── ib_buffer_pool
+│   │   ├── ibdata1
+│   │   ├── ib_logfile0
+│   │   ├── mariadb_upgrade_info
+│   │   ├── multi-master.info
+│   │   ├── mysql
+│   │   ├── performance_schema
+│   │   ├── sys
+│   │   ├── undo001
+│   │   ├── undo002
+│   │   └── undo003
+│   ├── framework
+│   │   ├── cache
+│   │   ├── sessions
+│   │   ├── testing
+│   │   └── views
+│   ├── logs
+│   │   ├── dev-mariadb.err
+│   │   ├── frontend-serve.log
+│   │   ├── laravel.log
+│   │   ├── laravel-serve.log
+│   │   └── public-serve.log
+│   └── pail
+├── tests
+│   ├── Feature
+│   │   └── ExampleTest.php
+│   ├── TestCase.php
+│   └── Unit
+│       └── ExampleTest.php
+├── vite.config.js
+└── waydroid_script
+
+54 directories, 185 files

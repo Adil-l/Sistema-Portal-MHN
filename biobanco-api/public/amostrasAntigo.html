@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amostras — Biobanco MHN</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem: { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body { font-family:'Inter',sans-serif; }
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+        .fade-in{animation:fadeIn 0.4s cubic-bezier(0.4,0,0.2,1) both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .nav-item.active{background:rgba(0,151,57,0.12);color:#4ade80;border-right:3px solid #4ade80;font-weight:600}
+        .nav-item:not(.active):hover{background:rgba(255,255,255,0.05)}
+        .stripe{height:3px;background:linear-gradient(90deg,#009739 33%,#FFD100 33% 66%,#E4002B 66%)}
+        input:focus,select:focus,textarea:focus{outline:none;border-color:#009739!important;box-shadow:0 0 0 2px rgba(0,151,57,0.2)}
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.75rem;padding:0.625rem 0.875rem;font-size:0.875rem;width:100%;transition:border-color 0.2s,box-shadow 0.2s}
+        .field::placeholder{color:#475569}
+        .modal-overlay{background:rgba(0,0,0,0.7);backdrop-filter:blur(6px)}
+        .modal-open{display:flex!important}
+
+        /* Skeleton */
+        .skeleton{background:linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:0.5rem}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+        /* Status badges */
+        .badge-nao_processada{background:#422006;color:#fbbf24;border:1px solid #92400e}
+        .badge-processada    {background:#052e16;color:#4ade80;border:1px solid #166534}
+        .badge-emprestada    {background:#1e3a5f;color:#93c5fd;border:1px solid #1d4ed8}
+        .badge-descartada    {background:#3b0000;color:#f87171;border:1px solid #991b1b}
+
+        /* Table row */
+        .sample-row{transition:background 0.12s;cursor:pointer}
+        .sample-row:hover{background:rgba(255,255,255,0.03)}
+
+        /* Location cascade: visual connector */
+        .loc-step{position:relative}
+        .loc-step:not(:first-child)::before{content:'';position:absolute;left:0.875rem;top:-0.75rem;height:0.75rem;width:1px;background:#334155}
+
+        /* Barcode label style */
+        .barcode-label{font-family:'Roboto Mono',monospace;font-size:1.1rem;font-weight:700;letter-spacing:0.25em;background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid #334155;border-radius:0.625rem;padding:0.75rem 1.5rem;display:inline-block}
+
+        /* Location breadcrumb */
+        .breadcrumb-node{display:flex;flex-direction:column;align-items:center;gap:0.25rem}
+        .breadcrumb-connector{width:2rem;height:2px;background:#334155;flex-shrink:0}
+
+        /* ══════ LIGHT MODE ══════ */
+        html.light body{background:#f1f5f9!important;color:#1e293b!important}
+        html.light .bg-dark-bg{background:#f1f5f9!important}
+        html.light .bg-dark-card{background:#ffffff!important}
+        html.light .border-gray-700\/50,.light .border-gray-700\/30{border-color:#e2e8f0!important}
+        html.light .text-white{color:#0f172a!important}
+        html.light .text-gray-200{color:#334155!important}
+        html.light .text-gray-400{color:#64748b!important}
+        html.light .text-gray-500{color:#94a3b8!important}
+        html.light .text-gray-600{color:#cbd5e1!important}
+        html.light .text-gray-300{color:#475569!important}
+        html.light .text-dark-muted{color:#64748b!important}
+        html.light .bg-gray-700\/60,.light .bg-gray-700\/50,.light .bg-gray-700\/40{background:rgba(0,0,0,0.05)!important}
+        html.light .bg-gray-700{background:#e2e8f0!important}
+        html.light .bg-gray-800\/40,.light .bg-gray-800\/50{background:rgba(0,0,0,0.04)!important}
+        html.light .divide-gray-700\/30>:not([hidden])~:not([hidden]){border-color:#e2e8f0!important}
+        html.light .field{background:#f8fafc;border-color:#e2e8f0;color:#1e293b}
+        html.light select.field{background:#f8fafc!important}
+        html.light .skeleton{background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%}
+        html.light .sample-row:hover{background:rgba(0,0,0,0.02)}
+        html.light .barcode-label{background:linear-gradient(135deg,#f8fafc,#f1f5f9);border-color:#e2e8f0}
+        html.light .breadcrumb-connector{background:#e2e8f0}
+        html.light .nav-item:not(.active):hover{background:rgba(0,0,0,0.04)}
+        html.light .badge-nao_processada{background:#fef3c7;color:#b45309;border-color:#fcd34d}
+        html.light .badge-processada    {background:#dcfce7;color:#15803d;border-color:#86efac}
+        html.light .badge-emprestada    {background:#dbeafe;color:#1d4ed8;border-color:#93c5fd}
+        html.light .badge-descartada    {background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+        html.light ::-webkit-scrollbar-thumb{background:#cbd5e1}
+        html.light .loc-step:not(:first-child)::before{background:#e2e8f0}
+    </style>
+</head>
+<body class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white">
+<div class="flex h-full">
+
+<!-- ══════════════════════════════════ SIDEBAR ══════════════════════════════════ -->
+<aside id="sidebar" class="w-64 bg-dark-card border-r border-gray-700/50 flex flex-col shrink-0 h-full transition-all duration-300">
+    <div class="stripe"></div>
+    <div class="p-5 flex items-center gap-3">
+        <div class="bg-uem-green/10 border border-uem-green/20 p-2.5 rounded-xl shrink-0">
+            <i data-lucide="flask-conical" class="w-6 h-6 text-uem-green"></i>
+        </div>
+        <div class="sidebar-text overflow-hidden">
+            <h1 class="font-bold text-base leading-tight text-white tracking-tight">MHN Biobank</h1>
+            <p class="text-xs text-dark-muted font-mono">v2.0 MPA</p>
+        </div>
+    </div>
+    <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+        <p class="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-gray-600 sidebar-text">Principal</p>
+        <a href="dashboard.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="layout-dashboard" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Dashboard</span>
+        </a>
+        <p class="px-3 py-2 mt-4 text-[10px] font-bold uppercase tracking-widest text-gray-600 sidebar-text">Laboratório</p>
+        <a href="amostras.html" class="nav-item active flex items-center gap-3 px-3 py-3 rounded-xl text-sm transition">
+            <i data-lucide="test-tube-2" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Amostras</span>
+        </a>
+        <a href="geleiras.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="snowflake" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Geleiras</span>
+        </a>
+        <a href="processamento.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="dna" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Processamento</span>
+        </a>
+        <a href="equipamentos.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="microscope" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Equipamentos</span>
+        </a>
+        <p class="px-3 py-2 mt-4 text-[10px] font-bold uppercase tracking-widest text-gray-600 sidebar-text">Administração</p>
+        <a href="relatorios.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="file-bar-chart" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Relatórios</span>
+        </a>
+        <a href="utilizadores.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="users" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Utilizadores</span>
+        </a>
+        <a href="configuracoes.html" class="nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-400 transition">
+            <i data-lucide="settings" class="w-5 h-5 shrink-0"></i><span class="sidebar-text">Configurações</span>
+        </a>
+    </nav>
+    <div class="p-3 border-t border-gray-700/50 space-y-2">
+        <button onclick="toggleSidebar()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-500 hover:text-gray-300 hover:bg-white/5 transition text-sm">
+            <i data-lucide="panel-left-close" class="w-5 h-5 shrink-0" id="collapseIcon"></i><span class="sidebar-text">Recolher</span>
+        </button>
+        <button onclick="doLogout()" class="w-full flex items-center justify-center gap-2 bg-red-950/40 border border-red-900/30 text-red-400 hover:bg-red-900/30 px-3 py-2.5 rounded-xl text-sm font-semibold transition">
+            <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i><span class="sidebar-text">Sair</span>
+        </button>
+    </div>
+</aside>
+
+<!-- ══════════════════════════════════ MAIN ══════════════════════════════════ -->
+<div class="flex-1 flex flex-col h-full overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-dark-card border-b border-gray-700/50 h-16 px-6 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <i data-lucide="test-tube-2" class="w-5 h-5 text-uem-green"></i>
+            <h2 class="font-bold text-white text-lg">Gestão de Amostras</h2>
+        </div>
+        <div class="flex items-center gap-3 cursor-pointer" onclick="window.location='configuracoes.html'">
+            <p class="text-sm font-semibold text-white hidden sm:block" id="headerUserName"></p>
+            <div class="w-9 h-9 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-sm" id="headerUserInitials">?</div>
+        </div>
+    </header>
+
+    <!-- Content -->
+    <main class="flex-1 overflow-y-auto p-6 space-y-5 fade-in">
+
+        <!-- ══ KPIs ══ -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-uem-green/10 p-2.5 rounded-xl"><i data-lucide="test-tube-2" class="w-5 h-5 text-uem-green"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiTotal">—</p><p class="text-xs text-gray-500">Total</p></div>
+            </div>
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-yellow-500/10 p-2.5 rounded-xl"><i data-lucide="clock" class="w-5 h-5 text-yellow-400"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiNaoProc">—</p><p class="text-xs text-gray-500">Não Processadas</p></div>
+            </div>
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-green-500/10 p-2.5 rounded-xl"><i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiProc">—</p><p class="text-xs text-gray-500">Processadas</p></div>
+            </div>
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
+                <div class="bg-blue-500/10 p-2.5 rounded-xl"><i data-lucide="map-pin" class="w-5 h-5 text-blue-400"></i></div>
+                <div><p class="text-2xl font-bold text-white" id="kpiLocalized">—</p><p class="text-xs text-gray-500">Localizadas</p></div>
+            </div>
+        </div>
+
+        <!-- ══ FORM PANEL (collapsible) ══ -->
+        <div class="bg-dark-card border border-gray-700/50 rounded-2xl overflow-hidden">
+            <button onclick="toggleForm()" class="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-white/[0.02] transition">
+                <h3 class="font-bold text-white flex items-center gap-2 text-sm">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-uem-green"></i>
+                    Nova Entrada de Amostra
+                    <span id="formEditBadge" class="hidden text-xs bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 px-2 py-0.5 rounded-full ml-1">✏ A Editar</span>
+                </h3>
+                <i data-lucide="chevron-down" class="w-5 h-5 text-gray-500 transition-transform" id="formChevron"></i>
+            </button>
+
+            <div id="formWrapper" class="border-t border-gray-700/50 px-6 py-5">
+                <div id="formToast" class="hidden mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2"></div>
+                <form id="formAmostra" novalidate>
+                    <input type="hidden" id="amostra_id">
+
+                    <!-- Row 1: Identificação + Data -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                        <div>
+                            <label class="lbl">Cód. Campo *</label>
+                            <input type="text" id="amostra_field_code" placeholder="MHNM-MAM-001" class="field font-mono" required>
+                        </div>
+                        <div>
+                            <label class="lbl">Cód. Lab *</label>
+                            <input type="text" id="amostra_lab_code" placeholder="LAB-2026-001" class="field font-mono" required>
+                        </div>
+                        <div>
+                            <label class="lbl">Tipo de Amostra *</label>
+                            <select id="amostra_sample_type" class="field bg-dark-bg">
+                                <option value="Sangue">Sangue</option>
+                                <option value="Tecido">Tecido</option>
+                                <option value="Fezes">Fezes</option>
+                                <option value="Pelo">Pelo</option>
+                                <option value="Ecto">Ecto</option>
+                                <option value="Outro">Outro</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Data de Coleta</label>
+                            <input type="date" id="amostra_collected_at" class="field">
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Biológicos -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                        <div class="lg:col-span-2">
+                            <label class="lbl">Espécie *</label>
+                            <input type="text" id="amostra_species" placeholder="Panthera pardus" class="field italic" required>
+                        </div>
+                        <div>
+                            <label class="lbl">Sexo</label>
+                            <select id="amostra_sex" class="field bg-dark-bg">
+                                <option value="">— Desconhecido —</option>
+                                <option value="Macho">Macho</option>
+                                <option value="Fêmea">Fêmea</option>
+                                <option value="Indeterminado">Indeterminado</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Classe Etária</label>
+                            <select id="amostra_age" class="field bg-dark-bg">
+                                <option value="">— Desconhecida —</option>
+                                <option value="Juvenil">Juvenil</option>
+                                <option value="Subadulto">Subadulto</option>
+                                <option value="Adulto">Adulto</option>
+                                <option value="Sênior">Sênior</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Proveniência -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="lbl">Coletor / Fornecedor *</label>
+                            <input type="text" id="amostra_provider" placeholder="Nome do coletor" class="field" required>
+                        </div>
+                        <div>
+                            <label class="lbl">Origem (Localidade) *</label>
+                            <input type="text" id="amostra_origin" placeholder="Província, Distrito ou GPS" class="field" required>
+                        </div>
+                    </div>
+
+                    <!-- Row 4: Localização em cascata ══════════════════════════ -->
+                    <div class="mb-5 p-4 bg-gray-800/30 rounded-xl border border-gray-700/30">
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-3 flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-blue-400"></i> Localização de Armazenamento
+                        </p>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Step 1: Geleira -->
+                            <div class="loc-step">
+                                <label class="lbl flex items-center gap-1">
+                                    <span class="w-4 h-4 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 text-[9px] flex items-center justify-center font-bold shrink-0">1</span>
+                                    Geleira
+                                </label>
+                                <select id="loc_freezer" class="field bg-dark-bg" onchange="onFreezerChange()">
+                                    <option value="">— Sem localização —</option>
+                                </select>
+                                <!-- Type compatibility warning -->
+                                <div id="locTypeWarn" class="hidden mt-1.5 text-[10px] text-amber-400 flex items-center gap-1">
+                                    <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i>
+                                    <span id="locTypeWarnText"></span>
+                                </div>
+                            </div>
+                            <!-- Step 2: Cacifo (Nível 1 container) -->
+                            <div class="loc-step">
+                                <label class="lbl flex items-center gap-1">
+                                    <span class="w-4 h-4 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-400 text-[9px] flex items-center justify-center font-bold shrink-0">2</span>
+                                    Cacifo / Rack
+                                </label>
+                                <select id="loc_cacifo" class="field bg-dark-bg" onchange="onCacifoChange()" disabled>
+                                    <option value="">— Seleccione a geleira —</option>
+                                </select>
+                            </div>
+                            <!-- Step 3: Gaveta/Caixa/Slot -->
+                            <div class="loc-step">
+                                <label class="lbl flex items-center gap-1">
+                                    <span class="w-4 h-4 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-400 text-[9px] flex items-center justify-center font-bold shrink-0">3</span>
+                                    Gaveta / Slot
+                                </label>
+                                <select id="loc_gaveta" class="field bg-dark-bg" onchange="onGavetaChange()" disabled>
+                                    <option value="">— Seleccione o cacifo —</option>
+                                </select>
+                            </div>
+                        </div>
+                        <!-- Hidden real field sent to API -->
+                        <input type="hidden" id="amostra_container_id">
+                        <!-- Location preview -->
+                        <div id="locPreview" class="hidden mt-3 text-xs text-gray-500 flex items-center gap-1.5">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-green-400 shrink-0"></i>
+                            <span id="locPreviewText"></span>
+                        </div>
+                    </div>
+
+                    <!-- Row 5: Status + Actions -->
+                    <div class="flex flex-wrap items-end gap-4 pt-3 border-t border-gray-700/30">
+                        <div class="w-44">
+                            <label class="lbl">Status</label>
+                            <select id="amostra_status" class="field bg-dark-bg">
+                                <option value="nao_processada">Não Processada</option>
+                                <option value="processada">Processada</option>
+                                <option value="emprestada">Emprestada</option>
+                                <option value="descartada">Descartada</option>
+                            </select>
+                        </div>
+                        <div class="flex-1"></div>
+                        <button type="button" onclick="resetForm()" class="px-4 py-2.5 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+                            <i data-lucide="x" class="w-4 h-4"></i> Cancelar
+                        </button>
+                        <button type="submit" id="saveBtn" class="px-6 py-2.5 bg-uem-green hover:bg-green-700 text-white rounded-xl text-sm font-bold transition flex items-center gap-2 shadow-lg shadow-green-900/30">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span id="saveBtnText">Guardar Amostra</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ══ TABLE PANEL ══ -->
+        <div class="bg-dark-card border border-gray-700/50 rounded-2xl">
+
+            <!-- Toolbar -->
+            <div class="px-5 py-4 border-b border-gray-700/50 flex flex-wrap gap-3 items-center">
+                <!-- Search -->
+                <div class="relative flex-1 min-w-48">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"></i>
+                    <input type="text" id="searchInput" placeholder="Pesquisar por código, espécie..." class="field pl-9 py-2" oninput="debounceSearch(this.value)">
+                </div>
+                <!-- Filter: Tipo -->
+                <select id="filterType" onchange="resetPage()" class="field py-2 bg-dark-bg w-36 shrink-0">
+                    <option value="">Todos os tipos</option>
+                    <option value="Sangue">Sangue</option>
+                    <option value="Tecido">Tecido</option>
+                    <option value="Fezes">Fezes</option>
+                    <option value="Pelo">Pelo</option>
+                    <option value="Ecto">Ecto</option>
+                    <option value="Outro">Outro</option>
+                </select>
+                <!-- Filter: Status -->
+                <select id="filterStatus" onchange="resetPage()" class="field py-2 bg-dark-bg w-40 shrink-0">
+                    <option value="">Todos os status</option>
+                    <option value="nao_processada">Não Processada</option>
+                    <option value="processada">Processada</option>
+                    <option value="emprestada">Emprestada</option>
+                    <option value="descartada">Descartada</option>
+                </select>
+                <!-- Filter: Geleira -->
+                <select id="filterFreezer" onchange="onFilterFreezerChange()" class="field py-2 bg-dark-bg w-40 shrink-0">
+                    <option value="">Todas as geleiras</option>
+                </select>
+                <!-- Filter: Cacifo (populated after freezer select) -->
+                <select id="filterCacifo" onchange="resetPage()" class="field py-2 bg-dark-bg w-36 shrink-0" disabled>
+                    <option value="">Todos os cacifos</option>
+                </select>
+                <!-- Refresh -->
+                <button onclick="loadSamples()" class="p-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl transition shrink-0">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+                <span class="text-xs text-gray-600 font-mono ml-auto whitespace-nowrap"><span id="totalCount">—</span> registos</span>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-700/50">
+                            <th class="th">Cód. Lab</th>
+                            <th class="th">Cód. Campo</th>
+                            <th class="th">Espécie</th>
+                            <th class="th">Tipo</th>
+                            <th class="th">Status</th>
+                            <th class="th">Data Coleta</th>
+                            <th class="th">Localização</th>
+                            <th class="th text-right">Acções</th>
+                        </tr>
+                    </thead>
+                    <tbody id="samplesTable" class="divide-y divide-gray-700/30">
+                        <tr><td colspan="8" class="px-5 py-8"><div class="skeleton h-6 w-full rounded-lg"></div></td></tr>
+                        <tr><td colspan="8" class="px-5 py-1"><div class="skeleton h-6 w-full rounded-lg opacity-70"></div></td></tr>
+                        <tr><td colspan="8" class="px-5 py-1"><div class="skeleton h-6 w-full rounded-lg opacity-40"></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-5 py-4 border-t border-gray-700/50 flex items-center justify-between">
+                <button onclick="changePage(-1)" id="btnPrev" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i> Anterior
+                </button>
+                <span class="text-xs text-gray-500 font-mono" id="pageInfo">—</span>
+                <button onclick="changePage(1)" id="btnNext" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-xl text-sm transition flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                    Próxima <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+    </main>
+</div><!-- /main -->
+</div><!-- /flex -->
+
+<!-- ══════════════════════ MODAL: Ver Localização (Ficha de Arrumação) ══════════════════════ -->
+<div id="modalLocation" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+        <div class="stripe"></div>
+        <div class="p-6">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                    <i data-lucide="map-pin" class="w-5 h-5 text-blue-400"></i>
+                    Ficha de Arrumação
+                </h3>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Barcode label -->
+            <div class="flex justify-center mb-5">
+                <div class="barcode-label">
+                    <p class="text-[9px] text-gray-500 font-sans font-normal tracking-normal mb-0.5 text-center">CÓDIGO DE LABORATÓRIO</p>
+                    <p class="text-uem-green text-center" id="locModalLabCode">—</p>
+                </div>
+            </div>
+
+            <!-- Breadcrumb hierarchy -->
+            <div id="locHierarchy" class="mb-5"></div>
+
+            <!-- Geleira info card -->
+            <div id="locFreezerInfo" class="p-4 bg-gray-800/40 rounded-xl border border-gray-700/30 space-y-2 mb-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-600">Informações da Geleira</p>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <p class="text-[10px] text-gray-600 mb-0.5">Temperatura</p>
+                        <p class="text-sm font-mono font-bold" id="locFreezerTemp">—</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-gray-600 mb-0.5">Tipo</p>
+                        <p class="text-sm" id="locFreezerType">—</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-gray-600 mb-0.5">Localização</p>
+                        <p class="text-sm" id="locFreezerLoc">—</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Type compatibility -->
+            <div id="locCompatBanner" class="hidden p-3 rounded-xl text-xs flex items-start gap-2 mb-4">
+                <i data-lucide="info" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i>
+                <span id="locCompatText"></span>
+            </div>
+
+            <button onclick="closeModal()" class="w-full bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════ MODAL: Detalhe Completo ══════════════════════ -->
+<div id="modalDetail" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden">
+        <div class="stripe"></div>
+        <div class="p-6">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                    <i data-lucide="test-tube-2" class="w-5 h-5 text-uem-green"></i>
+                    Ficha Completa da Amostra
+                </h3>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="detailContent" class="space-y-3"></div>
+            <div class="flex gap-3 mt-5 pt-4 border-t border-gray-700/50">
+                <button onclick="closeModal()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Fechar</button>
+                <button onclick="editFromDetail()" class="flex-1 bg-uem-green hover:bg-green-700 text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                    <i data-lucide="pencil" class="w-4 h-4"></i> Editar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════ MODAL: Confirmar Delete ══════════════════════ -->
+<div id="modalDelete" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+    <div class="bg-dark-card border border-gray-700 rounded-2xl p-7 max-w-sm w-full shadow-2xl">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="bg-red-500/10 p-2.5 rounded-xl"><i data-lucide="trash-2" class="w-5 h-5 text-red-400"></i></div>
+            <div>
+                <h3 class="font-bold text-white">Confirmar Eliminação</h3>
+                <p class="text-xs text-gray-500">A amostra será marcada como descartada.</p>
+            </div>
+        </div>
+        <p class="text-sm text-gray-400 mb-6">
+            Descartar a amostra <strong class="text-white font-mono" id="deleteLabCode">—</strong>?
+        </p>
+        <div class="flex gap-3">
+            <button onclick="closeModal()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 py-3 rounded-xl text-sm font-semibold transition">Cancelar</button>
+            <button onclick="confirmDelete()" class="flex-1 bg-red-700 hover:bg-red-600 text-white py-3 rounded-xl text-sm font-bold transition">Descartar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════ SHARED STYLES ══════════════════════ -->
+<style>
+    .lbl{display:block;font-size:0.625rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#64748b;margin-bottom:0.375rem}
+    .th{padding:0.75rem 1.25rem;font-size:0.625rem;font-weight:700;text-transform:uppercase;letter-spacing:0.075em;color:#64748b;text-align:left}
+</style>
+
+<!-- ══════════════════════ SCRIPTS ══════════════════════ -->
+<script src="auth.js?v=api-origin-20260520"></script>
+<script>
+/* ══════════════════════ THEME ══════════════════════ */
+function applySavedTheme() {
+    const s   = localStorage.getItem('biobank_theme');
+    const html = document.documentElement;
+    if (s === 'light') { html.classList.remove('dark'); html.classList.add('light'); }
+    else               { html.classList.add('dark');   html.classList.remove('light'); }
+}
+window.addEventListener('storage', e => { if (e.key === 'biobank_theme') applySavedTheme(); });
+
+/* ══════════════════════ STATE ══════════════════════ */
+let currentPage  = 1;
+let totalPages   = 1;
+let searchTerm   = '';
+let deleteId     = null;
+let detailSample = null;
+let searchTimer  = null;
+const PER_PAGE   = 15;
+
+// Cached data for cascades
+let allFreezers    = [];       // [{id, name, code, type, temperature, location}]
+let allContainers  = [];       // [{id, freezer_id, parent_id, name, category}]
+
+/* ══════════════════════ API HELPER ══════════════════════ */
+const BASE = 'http://127.0.0.1:8000/api';
+function token() { return localStorage.getItem('biobank_token') || ''; }
+const http = {
+    get:    url       => fetch(BASE+url, { headers:{ Authorization:'Bearer '+token(), Accept:'application/json'}}),
+    post:   (url, b)  => fetch(BASE+url, { method:'POST',  headers:{ Authorization:'Bearer '+token(), 'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify(b)}),
+    put:    (url, b)  => fetch(BASE+url, { method:'PUT',   headers:{ Authorization:'Bearer '+token(), 'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify(b)}),
+    delete: url       => fetch(BASE+url, { method:'DELETE',headers:{ Authorization:'Bearer '+token(), Accept:'application/json'}}),
+};
+const call = (typeof api !== 'undefined') ? api : http;
+
+/* ══════════════════════ SIDEBAR / AUTH ══════════════════════ */
+let sidebarCollapsed = false;
+function toggleSidebar() {
+    sidebarCollapsed = !sidebarCollapsed;
+    const sb = document.getElementById('sidebar');
+    sb.style.width = sidebarCollapsed ? '5rem' : '16rem';
+    sb.querySelectorAll('.sidebar-text').forEach(el => el.classList.toggle('hidden', sidebarCollapsed));
+    document.getElementById('collapseIcon').setAttribute('data-lucide', sidebarCollapsed ? 'panel-left-open' : 'panel-left-close');
+    lucide.createIcons();
+}
+function doLogout() { localStorage.removeItem('biobank_token'); localStorage.removeItem('biobank_user'); window.location.href='index.html'; }
+function loadUserInfo() {
+    const user = (typeof auth !== 'undefined') ? auth.getUser() : JSON.parse(localStorage.getItem('biobank_user') || 'null');
+    if (!user) return;
+    const initials = user.name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+    document.getElementById('headerUserInitials').textContent = initials;
+    document.getElementById('headerUserName').textContent     = user.name;
+}
+
+/* ══════════════════════ MODALS ══════════════════════ */
+function closeModal() {
+    document.querySelectorAll('[id^="modal"]').forEach(m => { m.classList.add('hidden'); m.classList.remove('modal-open'); });
+}
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('modal-open'); lucide.createIcons(); }
+document.querySelectorAll('[id^="modal"]').forEach(m => m.addEventListener('click', e => { if (e.target===m) closeModal(); }));
+
+/* ══════════════════════ FORM TOGGLE ══════════════════════ */
+function toggleForm() {
+    const w = document.getElementById('formWrapper');
+    const c = document.getElementById('formChevron');
+    const hidden = w.classList.contains('hidden');
+    w.classList.toggle('hidden', !hidden);
+    c.style.transform = hidden ? 'rotate(0deg)' : 'rotate(-90deg)';
+}
+
+/* ══════════════════════ STATUS HELPERS ══════════════════════ */
+const STATUS_LABELS = { nao_processada:'Não Proc.', processada:'Processada', emprestada:'Emprestada', descartada:'Descartada' };
+const STATUS_FULL   = { nao_processada:'Não Processada', processada:'Processada', emprestada:'Emprestada', descartada:'Descartada' };
+
+/* ══════════════════════ LOAD FREEZERS + CONTAINERS (for cascades) ══════════════════════ */
+async function loadFreezersAndContainers() {
+    try {
+        const [rfz, rct] = await Promise.all([
+            call.get('/freezers'),
+            call.get('/containers?per_page=1000')
+        ]);
+        allFreezers   = await rfz.json().then(d => d.data || d);
+        const ctData  = await rct.json();
+        allContainers = ctData.data || ctData;
+    } catch { allFreezers = []; allContainers = []; }
+
+    // Populate form freezer select
+    populateFreezerSelect('loc_freezer', '— Sem localização —');
+    // Populate filter freezer select
+    populateFreezerSelect('filterFreezer', 'Todas as geleiras');
+}
+
+function populateFreezerSelect(selectId, defaultLabel) {
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = `<option value="">${defaultLabel}</option>`;
+    allFreezers.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = `${f.name} (${f.code})`;
+        opt.dataset.type = f.type;
+        sel.appendChild(opt);
+    });
+}
+
+/* ══════════════════════ CASCADE: Form location selects ══════════════════════ */
+function onFreezerChange() {
+    const freezerId = document.getElementById('loc_freezer').value;
+    const cacifoSel = document.getElementById('loc_cacifo');
+    const gavetaSel = document.getElementById('loc_gaveta');
+
+    // Reset downstream
+    cacifoSel.innerHTML = '<option value="">— Seleccione —</option>';
+    gavetaSel.innerHTML = '<option value="">— Seleccione o cacifo —</option>';
+    cacifoSel.disabled  = !freezerId;
+    gavetaSel.disabled  = true;
+    document.getElementById('amostra_container_id').value = '';
+    updateLocPreview();
+
+    // Type warning
+    checkTypeCompatibility();
+
+    if (!freezerId) return;
+
+    // Root containers (parent_id is null) for this freezer
+    const roots = allContainers.filter(c => String(c.freezer_id) === String(freezerId) && !c.parent_id);
+    roots.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.name} (${c.category})`;
+        cacifoSel.appendChild(opt);
+    });
+    // If no root containers, still allow choosing freezer as location
+    if (!roots.length) {
+        cacifoSel.innerHTML = '<option value="">— Sem cacifos —</option>';
+        // Set container_id to null but freezer chosen is tracked visually
+    }
+}
+
+function onCacifoChange() {
+    const cacifoId = document.getElementById('loc_cacifo').value;
+    const gavetaSel = document.getElementById('loc_gaveta');
+
+    gavetaSel.innerHTML = '<option value="">— Sem sub-containers —</option>';
+    gavetaSel.disabled  = !cacifoId;
+
+    // Set container_id to the cacifo itself until a child is chosen
+    document.getElementById('amostra_container_id').value = cacifoId || '';
+    updateLocPreview();
+
+    if (!cacifoId) return;
+
+    const children = allContainers.filter(c => String(c.parent_id) === String(cacifoId));
+    if (children.length) {
+        gavetaSel.innerHTML = '<option value="">— Seleccione a gaveta —</option>';
+        children.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = `${c.name} (${c.category})`;
+            gavetaSel.appendChild(opt);
+        });
+        gavetaSel.disabled = false;
+    }
+}
+
+function onGavetaChange() {
+    const gavetaId = document.getElementById('loc_gaveta').value;
+    // Final container_id: gaveta if selected, else cacifo
+    const cacifoId = document.getElementById('loc_cacifo').value;
+    document.getElementById('amostra_container_id').value = gavetaId || cacifoId || '';
+    updateLocPreview();
+}
+
+function updateLocPreview() {
+    const preview = document.getElementById('locPreview');
+    const previewTxt = document.getElementById('locPreviewText');
+    const freezerId = document.getElementById('loc_freezer').value;
+    const cacifoId  = document.getElementById('loc_cacifo').value;
+    const gavetaId  = document.getElementById('loc_gaveta').value;
+
+    if (!freezerId) { preview.classList.add('hidden'); return; }
+
+    const fz  = allFreezers.find(f => String(f.id) === String(freezerId));
+    const ct1 = cacifoId ? allContainers.find(c => String(c.id) === String(cacifoId)) : null;
+    const ct2 = gavetaId ? allContainers.find(c => String(c.id) === String(gavetaId)) : null;
+
+    const parts = [fz?.name, ct1?.name, ct2?.name].filter(Boolean);
+    previewTxt.textContent = parts.join(' › ');
+    preview.classList.remove('hidden');
+}
+
+function checkTypeCompatibility() {
+    const freezerId   = document.getElementById('loc_freezer').value;
+    const sampleStatus = document.getElementById('amostra_status').value;
+    const warn        = document.getElementById('locTypeWarn');
+    const warnTxt     = document.getElementById('locTypeWarnText');
+
+    if (!freezerId) { warn.classList.add('hidden'); return; }
+
+    const fz = allFreezers.find(f => String(f.id) === String(freezerId));
+    if (!fz) { warn.classList.add('hidden'); return; }
+
+    if (fz.type === 'processada' && sampleStatus === 'nao_processada') {
+        warnTxt.textContent = 'Esta geleira é para amostras PROCESSADAS. Verifique o status.';
+        warn.classList.remove('hidden');
+    } else if (fz.type === 'nao_processada' && sampleStatus === 'processada') {
+        warnTxt.textContent = 'Esta geleira é para amostras NÃO PROCESSADAS. Verifique o status.';
+        warn.classList.remove('hidden');
+    } else {
+        warn.classList.add('hidden');
+    }
+}
+
+// Also check when status changes
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('amostra_status').addEventListener('change', checkTypeCompatibility);
+});
+
+/* ══════════════════════ CASCADE: Filter Geleira → Cacifo ══════════════════════ */
+function onFilterFreezerChange() {
+    const freezerId = document.getElementById('filterFreezer').value;
+    const cacifoSel = document.getElementById('filterCacifo');
+
+    cacifoSel.innerHTML = '<option value="">Todos os cacifos</option>';
+    cacifoSel.disabled  = !freezerId;
+
+    if (freezerId) {
+        const roots = allContainers.filter(c => String(c.freezer_id) === String(freezerId) && !c.parent_id);
+        roots.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.name;
+            cacifoSel.appendChild(opt);
+        });
+    }
+    resetPage();
+}
+
+/* ══════════════════════ RESTORE location selects when editing ══════════════════════ */
+async function restoreLocationSelects(containerId) {
+    if (!containerId) return;
+    const container = allContainers.find(c => String(c.id) === String(containerId));
+    if (!container) return;
+
+    // Find the chain upward
+    let current = container;
+    const chain = [current];
+    while (current.parent_id) {
+        const parent = allContainers.find(c => String(c.id) === String(current.parent_id));
+        if (!parent) break;
+        chain.unshift(parent);
+        current = parent;
+    }
+
+    // chain[0] is root (cacifo), chain[chain.length-1] is the actual container
+    const freezerId = container.freezer_id;
+
+    // Set freezer select
+    document.getElementById('loc_freezer').value = freezerId;
+    onFreezerChange();
+
+    // Set cacifo (chain[0])
+    if (chain.length >= 1) {
+        await new Promise(r => setTimeout(r, 0)); // allow DOM update
+        document.getElementById('loc_cacifo').value = chain[0].id;
+        onCacifoChange();
+    }
+
+    // Set gaveta (chain[1] or the container itself if it's a child)
+    if (chain.length >= 2) {
+        await new Promise(r => setTimeout(r, 0));
+        document.getElementById('loc_gaveta').value = chain[chain.length - 1].id;
+        onGavetaChange();
+    }
+
+    document.getElementById('amostra_container_id').value = containerId;
+    updateLocPreview();
+}
+
+/* ══════════════════════ LOAD SAMPLES ══════════════════════ */
+async function loadSamples() {
+    const type     = document.getElementById('filterType').value;
+    const status   = document.getElementById('filterStatus').value;
+    const freezer  = document.getElementById('filterFreezer').value;
+    const cacifo   = document.getElementById('filterCacifo').value;
+    const params   = new URLSearchParams({ page: currentPage, per_page: PER_PAGE });
+    if (searchTerm) params.set('search', searchTerm);
+    if (type)       params.set('sample_type', type);
+    if (status)     params.set('status', status);
+    if (cacifo)     params.set('container_id', cacifo); // filter by cacifo container
+    else if (freezer) params.set('freezer_id', freezer);
+
+    const tbody = document.getElementById('samplesTable');
+    tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-10 text-center text-gray-600">
+        <div class="flex items-center justify-center gap-2">
+            <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-uem-green"></i> A carregar…
+        </div></td></tr>`;
+    lucide.createIcons();
+
+    try {
+        const res  = await call.get(`/samples?${params}`);
+        const data = await res.json();
+        const rows = data.data || data;
+        totalPages = data.last_page || 1;
+
+        document.getElementById('totalCount').textContent = data.total ?? rows.length;
+        document.getElementById('pageInfo').textContent   = `Pág. ${currentPage} / ${totalPages}`;
+        document.getElementById('btnPrev').disabled = currentPage <= 1;
+        document.getElementById('btnNext').disabled = currentPage >= totalPages;
+
+        // KPIs
+        document.getElementById('kpiTotal').textContent     = data.total ?? rows.length;
+        document.getElementById('kpiNaoProc').textContent   = rows.filter(r => r.status === 'nao_processada').length;
+        document.getElementById('kpiProc').textContent      = rows.filter(r => r.status === 'processada').length;
+        document.getElementById('kpiLocalized').textContent = rows.filter(r => r.container_id).length;
+
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-14 text-center text-gray-600">
+                <i data-lucide="search-x" class="w-8 h-8 mx-auto mb-2 text-gray-700"></i>
+                <p class="text-sm">Nenhuma amostra encontrada.</p>
+            </td></tr>`;
+            lucide.createIcons();
+            return;
+        }
+
+        tbody.innerHTML = rows.map(s => {
+            // Build location string from loaded relations
+            const loc = buildLocationString(s);
+            return `
+            <tr class="sample-row" onclick="openDetail(${s.id})">
+                <td class="px-5 py-3 font-mono text-xs text-uem-green font-semibold whitespace-nowrap">${s.lab_code}</td>
+                <td class="px-5 py-3 font-mono text-xs text-gray-400">${s.field_code}</td>
+                <td class="px-5 py-3 text-sm italic text-gray-200">${s.species}</td>
+                <td class="px-5 py-3">
+                    <span class="text-xs px-2.5 py-1 bg-gray-700/60 text-gray-300 rounded-full border border-gray-600/50">${s.sample_type}</span>
+                </td>
+                <td class="px-5 py-3">
+                    <span class="text-[10px] px-2 py-0.5 rounded-full font-bold badge-${s.status}">${STATUS_LABELS[s.status]||s.status}</span>
+                </td>
+                <td class="px-5 py-3 text-xs text-gray-500 font-mono whitespace-nowrap">${s.collected_at||'—'}</td>
+                <td class="px-5 py-3 max-w-[200px]">
+                    ${loc
+                        ? `<span class="text-xs text-gray-400 truncate block" title="${loc}">${loc}</span>`
+                        : '<span class="text-xs text-gray-700 italic">Sem localização</span>'
+                    }
+                </td>
+                <td class="px-5 py-3 text-right" onclick="event.stopPropagation()">
+                    <div class="flex items-center justify-end gap-1">
+                        <button onclick="openLocationModal(${s.id})" title="Ver Localização"
+                                class="p-1.5 text-gray-500 hover:text-blue-400 hover:bg-blue-900/20 rounded-lg transition ${!s.container_id?'opacity-30 cursor-not-allowed':''}">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="editSample(${JSON.stringify(s).replace(/"/g,'&quot;')})" title="Editar"
+                                class="p-1.5 text-gray-500 hover:text-yellow-400 hover:bg-yellow-900/20 rounded-lg transition">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="openDeleteModal(${s.id},'${s.lab_code}')" title="Descartar"
+                                class="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+        lucide.createIcons();
+
+    } catch (err) {
+        console.error(err);
+        tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-8 text-center text-red-400 text-sm">
+            <i data-lucide="alert-circle" class="w-5 h-5 mx-auto mb-1"></i>
+            Erro ao carregar. Verifique a API.
+        </td></tr>`;
+        lucide.createIcons();
+    }
+}
+
+/* ══════════════════════ LOCATION STRING BUILDER ══════════════════════ */
+function buildLocationString(s) {
+    // Use full_location from backend if available
+    if (s.full_location && s.full_location !== 'Sem localização') return s.full_location;
+    // Otherwise build from nested relations if present
+    if (!s.container) return '';
+    const parts = [];
+    if (s.container.freezer) parts.push(s.container.freezer.name);
+    // Walk up parent chain
+    const chain = [];
+    let cur = s.container;
+    while (cur) { chain.unshift(cur.name); cur = cur.parent || null; }
+    return [...parts, ...chain].join(' › ');
+}
+
+/* ══════════════════════ LOCATION MODAL ══════════════════════ */
+async function openLocationModal(sampleId) {
+    try {
+        const res = await call.get(`/samples/${sampleId}`);
+        const s   = await res.json();
+
+        document.getElementById('locModalLabCode').textContent = s.lab_code || '—';
+
+        const container = s.container;
+        const freezer   = container?.freezer;
+
+        // Build breadcrumb
+        const hierarchy = document.getElementById('locHierarchy');
+        if (!container || !freezer) {
+            hierarchy.innerHTML = `<div class="py-6 text-center text-gray-600 text-sm">
+                <i data-lucide="map-pin-off" class="w-8 h-8 mx-auto mb-2 text-gray-700"></i>
+                Esta amostra não tem localização atribuída.
+            </div>`;
+            document.getElementById('locFreezerInfo').classList.add('hidden');
+        } else {
+            // Build container chain
+            const chain = [];
+            let cur = container;
+            while (cur) { chain.unshift(cur); cur = cur.parent || null; }
+
+            // Breadcrumb nodes
+            const catIcons = { cacifo:'box', gaveta:'layers', caixa:'package', rack:'grid-2x2', slot:'circle-dot' };
+            const catColors = { cacifo:'text-blue-400', gaveta:'text-purple-400', caixa:'text-yellow-400', rack:'text-green-400', slot:'text-pink-400' };
+
+            const allNodes = [
+                { icon:'snowflake', color:'text-cyan-400', label:'Geleira', name:freezer.name, sub:freezer.code },
+                ...chain.map(c => ({ icon:catIcons[c.category]||'archive', color:catColors[c.category]||'text-gray-400', label:c.category.charAt(0).toUpperCase()+c.category.slice(1), name:c.name, sub:'#'+c.id }))
+            ];
+
+            hierarchy.innerHTML = `
+            <div class="flex items-center justify-center flex-wrap gap-1 mb-2">
+                ${allNodes.map((n, i) => `
+                    <div class="flex items-center gap-1">
+                        ${i > 0 ? '<div class="breadcrumb-connector"></div>' : ''}
+                        <div class="flex flex-col items-center gap-1 px-3 py-2 bg-gray-800/40 rounded-xl border border-gray-700/30 min-w-[80px]">
+                            <i data-lucide="${n.icon}" class="w-4 h-4 ${n.color}"></i>
+                            <p class="text-[9px] uppercase tracking-wide text-gray-600">${n.label}</p>
+                            <p class="text-xs font-semibold text-white text-center">${n.name}</p>
+                            <p class="text-[9px] text-gray-600 font-mono">${n.sub}</p>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>`;
+
+            // Freezer info
+            document.getElementById('locFreezerInfo').classList.remove('hidden');
+            const tempN = parseFloat(freezer.temperature);
+            const tempColor = tempN <= -60 ? 'text-cyan-400' : tempN <= -20 ? 'text-blue-400' : tempN < 10 ? 'text-yellow-400' : 'text-red-400';
+            document.getElementById('locFreezerTemp').className = `text-sm font-mono font-bold ${tempColor}`;
+            document.getElementById('locFreezerTemp').textContent = `${freezer.temperature}°C`;
+            document.getElementById('locFreezerType').textContent  = freezer.type === 'processada' ? 'Processada' : 'Não Processada';
+            document.getElementById('locFreezerLoc').textContent   = freezer.location || '—';
+        }
+
+        // Compatibility banner
+        const compat = document.getElementById('locCompatBanner');
+        const compatTxt = document.getElementById('locCompatText');
+        if (freezer && container) {
+            const fzType = freezer.type;
+            const sStatus = s.status;
+            if (fzType === 'processada' && sStatus === 'nao_processada') {
+                compat.className = 'p-3 rounded-xl text-xs flex items-start gap-2 mb-4 bg-amber-900/30 border border-amber-700/40 text-amber-400';
+                compatTxt.textContent = '⚠️ Atenção: esta geleira é destinada a amostras processadas, mas esta amostra ainda está não processada.';
+                compat.classList.remove('hidden');
+            } else if (fzType === 'nao_processada' && sStatus === 'processada') {
+                compat.className = 'p-3 rounded-xl text-xs flex items-start gap-2 mb-4 bg-amber-900/30 border border-amber-700/40 text-amber-400';
+                compatTxt.textContent = '⚠️ Atenção: esta geleira é destinada a amostras não processadas, mas esta amostra está marcada como processada.';
+                compat.classList.remove('hidden');
+            } else {
+                compat.className = 'p-3 rounded-xl text-xs flex items-start gap-2 mb-4 bg-green-900/30 border border-green-700/40 text-green-400';
+                compatTxt.textContent = '✓ Amostra correctamente armazenada de acordo com o tipo da geleira.';
+                compat.classList.remove('hidden');
+            }
+        } else {
+            compat.classList.add('hidden');
+        }
+
+        openModal('modalLocation');
+    } catch (err) {
+        console.error(err);
+        alert('Erro ao carregar dados de localização.');
+    }
+}
+
+/* ══════════════════════ DETAIL MODAL ══════════════════════ */
+function openDetail(id) {
+    call.get(`/samples/${id}`).then(r => r.json()).then(s => {
+        detailSample = s;
+        const loc = buildLocationString(s);
+        const fields = [
+            ['Cód. Lab',      s.lab_code,                                   'font-mono text-uem-green font-bold'],
+            ['Cód. Campo',    s.field_code,                                 'font-mono'],
+            ['Espécie',       s.species,                                    'italic'],
+            ['Tipo Amostra',  s.sample_type,                                ''],
+            ['Status',        STATUS_FULL[s.status]||s.status,              ''],
+            ['Sexo',          s.sex||'—',                                   ''],
+            ['Classe Etária', s.age||'—',                                   ''],
+            ['Data Coleta',   s.collected_at||'—',                          'font-mono'],
+            ['Coletor',       s.provider,                                   ''],
+            ['Origem',        s.origin,                                     ''],
+            ['Localização',   loc||'Sem localização atribuída',             loc ? 'text-blue-300' : 'text-gray-600 italic'],
+        ];
+        document.getElementById('detailContent').innerHTML = `
+            <div class="grid grid-cols-2 gap-3">
+                ${fields.map(([label, val, cls]) => `
+                    <div class="${label==='Localização'||label==='Espécie'?'col-span-2':''} bg-gray-800/40 rounded-xl p-3">
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-1">${label}</p>
+                        <p class="text-sm text-white ${cls}">${val}</p>
+                    </div>`
+                ).join('')}
+            </div>`;
+        openModal('modalDetail');
+    }).catch(()=>{});
+}
+
+function editFromDetail() {
+    closeModal();
+    if (detailSample) editSample(detailSample);
+}
+
+/* ══════════════════════ EDIT / FORM ══════════════════════ */
+async function editSample(s) {
+    document.getElementById('amostra_id').value          = s.id;
+    document.getElementById('amostra_field_code').value  = s.field_code;
+    document.getElementById('amostra_lab_code').value    = s.lab_code;
+    document.getElementById('amostra_sample_type').value = s.sample_type;
+    document.getElementById('amostra_collected_at').value = s.collected_at || '';
+    document.getElementById('amostra_species').value     = s.species;
+    document.getElementById('amostra_sex').value         = s.sex || '';
+    document.getElementById('amostra_age').value         = s.age || '';
+    document.getElementById('amostra_provider').value    = s.provider;
+    document.getElementById('amostra_origin').value      = s.origin;
+    document.getElementById('amostra_status').value      = s.status;
+    document.getElementById('saveBtnText').textContent   = 'Actualizar Amostra';
+    document.getElementById('formEditBadge').classList.remove('hidden');
+
+    // Restore location cascade
+    if (s.container_id) await restoreLocationSelects(s.container_id);
+    else {
+        document.getElementById('loc_freezer').value = '';
+        document.getElementById('loc_cacifo').innerHTML = '<option value="">— Seleccione a geleira —</option>';
+        document.getElementById('loc_cacifo').disabled = true;
+        document.getElementById('loc_gaveta').innerHTML = '<option value="">— Seleccione o cacifo —</option>';
+        document.getElementById('loc_gaveta').disabled = true;
+        document.getElementById('locPreview').classList.add('hidden');
+    }
+
+    // Expand form + scroll
+    const wrapper = document.getElementById('formWrapper');
+    if (wrapper.classList.contains('hidden')) {
+        wrapper.classList.remove('hidden');
+        document.getElementById('formChevron').style.transform = 'rotate(0deg)';
+    }
+    document.getElementById('formAmostra').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function resetForm() {
+    document.getElementById('formAmostra').reset();
+    document.getElementById('amostra_id').value = '';
+    document.getElementById('saveBtnText').textContent = 'Guardar Amostra';
+    document.getElementById('formEditBadge').classList.add('hidden');
+    document.getElementById('formToast').classList.add('hidden');
+    // Reset location cascade
+    document.getElementById('loc_freezer').value = '';
+    document.getElementById('loc_cacifo').innerHTML = '<option value="">— Seleccione a geleira —</option>';
+    document.getElementById('loc_cacifo').disabled = true;
+    document.getElementById('loc_gaveta').innerHTML = '<option value="">— Seleccione o cacifo —</option>';
+    document.getElementById('loc_gaveta').disabled = true;
+    document.getElementById('amostra_container_id').value = '';
+    document.getElementById('locPreview').classList.add('hidden');
+    document.getElementById('locTypeWarn').classList.add('hidden');
+}
+
+/* ══════════════════════ FORM SUBMIT ══════════════════════ */
+document.getElementById('formAmostra').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('amostra_id').value;
+    const payload = {
+        field_code:   document.getElementById('amostra_field_code').value.trim(),
+        lab_code:     document.getElementById('amostra_lab_code').value.trim(),
+        sample_type:  document.getElementById('amostra_sample_type').value,
+        collected_at: document.getElementById('amostra_collected_at').value || null,
+        species:      document.getElementById('amostra_species').value.trim(),
+        sex:          document.getElementById('amostra_sex').value || null,
+        age:          document.getElementById('amostra_age').value || null,
+        provider:     document.getElementById('amostra_provider').value.trim(),
+        origin:       document.getElementById('amostra_origin').value.trim(),
+        container_id: document.getElementById('amostra_container_id').value || null,
+        status:       document.getElementById('amostra_status').value,
+    };
+
+    if (!payload.field_code || !payload.lab_code || !payload.species || !payload.provider || !payload.origin) {
+        showFormToast('error', 'Preencha todos os campos obrigatórios (*).'); return;
+    }
+
+    const btn = document.getElementById('saveBtn');
+    const txt = document.getElementById('saveBtnText');
+    btn.disabled = true;
+    txt.textContent = id ? 'A actualizar…' : 'A guardar…';
+
+    try {
+        const res  = id ? await call.put(`/samples/${id}`, payload) : await call.post('/samples', payload);
+        const data = await res.json();
+        if (!res.ok) {
+            const err = data.errors ? Object.values(data.errors)[0][0] : (data.message || 'Erro.');
+            showFormToast('error', err); return;
+        }
+        showFormToast('success', id ? 'Amostra actualizada com sucesso!' : `Amostra ${data.sample?.lab_code || data.lab_code} registada!`);
+        resetForm();
+        loadSamples();
+    } catch { showFormToast('error', 'Erro de ligação ao servidor.'); }
+    finally { btn.disabled = false; txt.textContent = id ? 'Actualizar Amostra' : 'Guardar Amostra'; }
+});
+
+function showFormToast(type, msg) {
+    const el = document.getElementById('formToast');
+    el.className = `mb-4 p-3.5 rounded-xl text-sm flex items-start gap-2 ${type==='success'?'bg-green-950/60 border border-green-800/50 text-green-400':'bg-red-950/60 border border-red-800/50 text-red-400'}`;
+    el.innerHTML = `<i data-lucide="${type==='success'?'check-circle':'alert-circle'}" class="w-4 h-4 mt-0.5 shrink-0"></i><span>${msg}</span>`;
+    el.classList.remove('hidden');
+    lucide.createIcons();
+    if (type==='success') setTimeout(()=>el.classList.add('hidden'), 6000);
+}
+
+/* ══════════════════════ DELETE ══════════════════════ */
+function openDeleteModal(id, labCode) {
+    deleteId = id;
+    document.getElementById('deleteLabCode').textContent = labCode;
+    openModal('modalDelete');
+}
+
+async function confirmDelete() {
+    if (!deleteId) return;
+    try {
+        await call.delete(`/samples/${deleteId}`);
+    } catch { /* silent */ }
+    deleteId = null;
+    closeModal();
+    loadSamples();
+}
+
+/* ══════════════════════ PAGINATION / SEARCH ══════════════════════ */
+function resetPage() { currentPage = 1; loadSamples(); }
+function changePage(dir) {
+    currentPage = Math.max(1, Math.min(totalPages, currentPage + dir));
+    loadSamples();
+}
+function debounceSearch(val) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { searchTerm = val.trim(); currentPage = 1; loadSamples(); }, 400);
+}
+
+/* ══════════════════════ BOOT ══════════════════════ */
+document.addEventListener('DOMContentLoaded', async () => {
+    applySavedTheme();
+    lucide.createIcons();
+    loadUserInfo();
+    await loadFreezersAndContainers(); // load cascades first
+    loadSamples();
+});
+</script>
+</body>
+</html>

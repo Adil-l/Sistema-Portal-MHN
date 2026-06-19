@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contratos & Termos — Biobanco MHN</title>
+    <script>
+        (function(){
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <link rel="stylesheet" href="theme.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem: { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        };
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;700&display=swap');
+        body{font-family:'Inter',sans-serif}
+        .panel{background:#1e293b;border:1px solid rgba(71,85,105,.48);border-radius:1.35rem}
+        .field{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.95rem;padding:0.85rem 0.95rem;font-size:0.925rem;width:100%;transition:all .2s}
+        .field::placeholder{color:#64748b}
+        .field:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.15)}
+        .accordion[open]{border-color:rgba(96,165,250,.35);background:rgba(15,23,42,.36)}
+        .fade-in{animation:fadeIn .35s ease both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:999px}
+        html:not(.dark) .panel,html:not(.dark) .accordion{background:#fff;border-color:#dbe3ee}
+        html:not(.dark) .field{background:#fff;border-color:#dbe3ee;color:#0f172a}
+
+        /* Tab navigation */
+        .tab-btn{padding:0.6rem 1.25rem;border-radius:0.75rem;font-size:0.875rem;font-weight:600;transition:all .2s;color:#94a3b8;cursor:pointer;border:1px solid transparent;white-space:nowrap}
+        .tab-btn:hover{color:#f1f5f9;background:rgba(71,85,105,.3)}
+        .tab-btn.active{color:#fff;background:rgba(96,165,250,.15);border-color:rgba(96,165,250,.3);box-shadow:0 0 0 1px rgba(96,165,250,.15)}
+
+        /* Overdue blinking animation */
+        @keyframes overdueAlert{
+            0%,100%{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.04);box-shadow:none}
+            50%{border-color:rgba(239,68,68,.85);background:rgba(239,68,68,.1);box-shadow:0 0 14px rgba(239,68,68,.18)}
+        }
+        .overdue-blink{animation:overdueAlert 1.8s ease-in-out infinite}
+
+        /* List item animations */
+        @keyframes slideIn{
+            from{opacity:0;transform:translateY(-8px) scale(0.98)}
+            to{opacity:1;transform:translateY(0) scale(1)}
+        }
+        @keyframes slideOut{
+            from{opacity:1;transform:scale(1)}
+            to{opacity:0;transform:scale(0.96);height:0;margin:0;padding:0;border:0;overflow:hidden}
+        }
+        .item-enter{animation:slideIn .3s ease both}
+        .item-exit{animation:slideOut .25s ease both;pointer-events:none}
+        .item-update{transition:all .3s ease;border-color:rgba(96,165,250,.5)!important;box-shadow:0 0 0 3px rgba(96,165,250,.1)}
+
+        /* Custom multi-select dropdown */
+        .multiselect-wrapper{position:relative}
+        .multiselect-trigger{background:#0f172a;border:1px solid #334155;color:#f1f5f9;border-radius:0.95rem;padding:0.75rem 0.95rem;font-size:0.925rem;width:100%;cursor:pointer;text-align:left;transition:all .2s;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;min-height:3rem}
+        .multiselect-trigger:focus,.multiselect-trigger.open{outline:none;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.15)}
+        .multiselect-dropdown{position:absolute;z-index:50;width:100%;top:calc(100% + 6px);background:#1e293b;border:1px solid #334155;border-radius:1rem;box-shadow:0 20px 40px rgba(0,0,0,.4);overflow:hidden;max-height:260px;display:none}
+        .multiselect-dropdown.open{display:flex;flex-direction:column}
+        .multiselect-search{background:#0f172a;border:none;border-bottom:1px solid #334155;color:#f1f5f9;padding:0.7rem 0.95rem;font-size:0.875rem;outline:none;width:100%}
+        .multiselect-search::placeholder{color:#64748b}
+        .multiselect-options{overflow-y:auto;flex:1}
+        .multiselect-option{display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.95rem;cursor:pointer;font-size:0.875rem;color:#f1f5f9;transition:background .15s}
+        .multiselect-option:hover{background:rgba(96,165,250,.08)}
+        .multiselect-option.selected{background:rgba(96,165,250,.12);color:#93c5fd}
+        .multiselect-option input[type=checkbox]{accent-color:#60a5fa;width:1rem;height:1rem;cursor:pointer;flex-shrink:0}
+        .multiselect-empty{padding:1rem;text-align:center;color:#64748b;font-size:0.85rem}
+        .ms-tag{display:inline-flex;align-items:center;gap:0.35rem;background:rgba(96,165,250,.15);border:1px solid rgba(96,165,250,.25);color:#93c5fd;border-radius:999px;padding:0.2rem 0.6rem;font-size:0.75rem;font-weight:600}
+        .ms-tag button{color:#93c5fd;opacity:.7;cursor:pointer;line-height:1;background:none;border:none;padding:0;font-size:0.85rem}
+        .ms-tag button:hover{opacity:1}
+
+        /* Modal overlay */
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:100;display:none;align-items:center;justify-content:center;padding:1rem;opacity:0;transition:opacity .2s ease}
+        .modal-overlay.open{display:flex;opacity:1}
+        .modal-box{background:#1e293b;border:1px solid rgba(71,85,105,.6);border-radius:1.5rem;padding:1.75rem;width:100%;max-width:480px;box-shadow:0 25px 60px rgba(0,0,0,.5);transform:scale(0.95);transition:transform .2s ease}
+        .modal-overlay.open .modal-box{transform:scale(1)}
+        .preview-box{background:#1e293b;border:1px solid rgba(71,85,105,.6);border-radius:1.5rem;padding:1.25rem;width:100%;max-width:900px;height:90vh;max-height:90vh;box-shadow:0 25px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:0.75rem;transform:scale(0.95);transition:transform .2s ease}
+        .modal-overlay.open .preview-box{transform:scale(1)}
+
+        /* Delete confirmation modal */
+        .delete-modal-box{background:#1e293b;border:1px solid rgba(239,68,68,.3);border-radius:1.5rem;padding:2rem;width:100%;max-width:420px;box-shadow:0 25px 60px rgba(0,0,0,.5);text-align:center;transform:scale(0.95);transition:transform .2s ease}
+        .modal-overlay.open .delete-modal-box{transform:scale(1)}
+        .delete-modal-icon{width:64px;height:64px;background:rgba(239,68,68,.1);border:2px solid rgba(239,68,68,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem}
+        .delete-modal-icon svg{color:#ef4444;width:32px;height:32px}
+        .delete-modal-title{color:#fff;font-size:1.25rem;font-weight:700;margin-bottom:0.5rem}
+        .delete-modal-text{color:#94a3b8;font-size:0.875rem;line-height:1.6;margin-bottom:1.5rem}
+        .delete-modal-item{background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.15);border-radius:0.75rem;padding:0.75rem 1rem;margin-bottom:1.5rem;text-align:left}
+        .delete-modal-item-label{color:#64748b;font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.25rem}
+        .delete-modal-item-value{color:#f1f5f9;font-size:0.875rem;font-weight:500}
+        .delete-modal-actions{display:flex;gap:0.75rem;justify-content:center}
+        .delete-modal-btn-cancel{padding:0.625rem 1.5rem;border-radius:0.75rem;background:#334155;color:#f1f5f9;font-size:0.875rem;font-weight:600;border:none;cursor:pointer;transition:all .2s}
+        .delete-modal-btn-cancel:hover{background:#475569}
+        .delete-modal-btn-confirm{padding:0.625rem 1.5rem;border-radius:0.75rem;background:#dc2626;color:#fff;font-size:0.875rem;font-weight:600;border:none;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:0.5rem}
+        .delete-modal-btn-confirm:hover{background:#b91c1c}
+        .delete-modal-btn-confirm:disabled{opacity:0.5;cursor:not-allowed}
+
+        /* Toast notifications */
+        .toast-container{position:fixed;top:1.25rem;right:1.25rem;z-index:200;display:flex;flex-direction:column;gap:0.75rem;pointer-events:none}
+        .toast-item{pointer-events:auto;background:#1e293b;border:1px solid rgba(71,85,105,.6);border-radius:1rem;padding:1rem 1.25rem;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;align-items:center;gap:0.75rem;min-width:320px;max-width:420px;transform:translateX(120%);transition:transform .35s cubic-bezier(.22,1,.36,1);font-size:0.875rem;font-weight:500}
+        .toast-item.show{transform:translateX(0)}
+        .toast-item.toast-success{border-color:rgba(34,197,94,.3);background:rgba(6,78,59,.9);color:#86efac}
+        .toast-item.toast-error{border-color:rgba(239,68,68,.3);background:rgba(69,10,10,.9);color:#fca5a5}
+        .toast-item.toast-info{border-color:rgba(96,165,250,.3);background:rgba(15,23,42,.95);color:#93c5fd}
+        .toast-icon{flex-shrink:0}
+
+        /* Skeleton */
+        .skeleton-shimmer{background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%;animation:skeleton 1.5s infinite}
+        @keyframes skeleton{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+        html:not(.dark) .multiselect-trigger,html:not(.dark) .multiselect-dropdown{background:#fff;border-color:#dbe3ee;color:#0f172a}
+        html:not(.dark) .tab-btn{color:#64748b}
+        html:not(.dark) .tab-btn.active{color:#0f172a}
+        html:not(.dark) .modal-box,html:not(.dark) .preview-box,html:not(.dark) .delete-modal-box{background:#fff;border-color:#dbe3ee}
+        html:not(.dark) .delete-modal-title{color:#0f172a}
+        html:not(.dark) .delete-modal-text{color:#64748b}
+        html:not(.dark) .delete-modal-item-value{color:#0f172a}
+        html:not(.dark) .delete-modal-btn-cancel{background:#e2e8f0;color:#0f172a}
+        html:not(.dark) .toast-item{background:#fff;border-color:#dbe3ee}
+        html:not(.dark) .toast-item.toast-success{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+        html:not(.dark) .toast-item.toast-error{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+        html:not(.dark) .toast-item.toast-info{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+    </style>
+<base target="_blank">
+</head>
+<body data-page="contracts" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-sky-400 selection:text-slate-950 bg-grid">
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="flex h-full">
+    <div id="sidebar-container"></div>
+
+    <div class="flex-1 flex flex-col h-full overflow-hidden">
+        <header class="bg-dark-card app-topbar border-b border-gray-700/50 px-6 h-16 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="app-topbar-icon text-sky-300">
+                    <i data-lucide="file-stack" class="w-5 h-5"></i>
+                </div>
+                <div class="app-topbar-copy min-w-0">
+                    <p class="text-[11px] uppercase tracking-[0.24em] text-sky-300 font-bold">Documentação</p>
+                    <h2 class="font-bold text-white text-base leading-tight">Contratos & Termos</h2>
+                </div>
+            </div>
+            <div class="app-topbar-user cursor-pointer" onclick="window.location='configuracoes.html'">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-semibold text-white leading-tight" id="headerUserName">—</p>
+                    <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                </div>
+                <div class="w-9 h-9 bg-sky-500 rounded-full flex items-center justify-center text-white font-bold text-sm" id="headerUserInitials">?</div>
+            </div>
+        </header>
+
+        <div id="accessDenied" class="hidden flex-1 flex-col items-center justify-center gap-5 p-8">
+            <div class="bg-red-500/10 border border-red-500/20 p-5 rounded-2xl">
+                <i data-lucide="shield-x" class="w-12 h-12 text-red-400 mx-auto"></i>
+            </div>
+            <div class="text-center">
+                <h3 class="font-bold text-white text-xl mb-2">Acesso Negado</h3>
+                <p class="text-gray-500 text-sm max-w-sm">Não tem permissão para visualizar contratos e termos.</p>
+            </div>
+            <a href="dashboard.html" class="flex items-center gap-2 bg-uem-green hover:bg-green-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar ao Dashboard
+            </a>
+        </div>
+
+        <main id="mainContent" class="app-main hidden flex-1 overflow-y-auto p-6 space-y-6 fade-in">
+            <!-- Hero -->
+            <div class="app-page-hero">
+                <div>
+                    <p class="text-[11px] uppercase tracking-[0.24em] text-sky-300 font-bold">Documentação Operacional</p>
+                    <h3 class="text-2xl font-extrabold text-white tracking-tight mt-2">Contratos, Empréstimos e Doações</h3>
+                    <p class="text-sm text-gray-500 mt-1 max-w-2xl">Gerencie termos e contratos, registe empréstimos de amostras com controlo de devolução, e acompanhe as doações realizadas.</p>
+                </div>
+                <div class="app-hero-meta text-xs font-mono">
+                    <i data-lucide="file-stack" class="w-4 h-4 text-sky-300"></i>
+                    <span>Leitura, gestão e descarregamento na mesma aba</span>
+                </div>
+            </div>
+
+            <!-- Tab Navigation -->
+            <div class="flex items-center gap-2 flex-wrap border-b border-gray-700/40 pb-4">
+                <button class="tab-btn active" onclick="App.switchTab('contracts')" id="tab-contracts">
+                    <span class="flex items-center gap-2"><i data-lucide="file-stack" class="w-4 h-4"></i> Termos & Contratos</span>
+                </button>
+                <button class="tab-btn" onclick="App.switchTab('loans')" id="tab-loans">
+                    <span class="flex items-center gap-2"><i data-lucide="handshake" class="w-4 h-4"></i> Empréstimos</span>
+                </button>
+                <button class="tab-btn" onclick="App.switchTab('donations')" id="tab-donations">
+                    <span class="flex items-center gap-2"><i data-lucide="gift" class="w-4 h-4"></i> Doações</span>
+                </button>
+            </div>
+
+            <!-- ======== TAB: CONTRATOS ======== -->
+            <div id="section-contracts" class="space-y-6">
+                <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="contractStats">
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                </section>
+
+                <div id="contractFormCard" class="panel app-panel-full p-5 space-y-5 hidden">
+                    <div>
+                        <div class="flex items-center gap-2 text-sky-300 mb-2">
+                            <i data-lucide="file-stack" class="w-4 h-4"></i>
+                            <span class="font-bold text-sm" id="contractFormTitle">Novo Termo / Contrato</span>
+                        </div>
+                        <p class="text-sm text-gray-500 leading-relaxed">Pode anexar PDF/Word, escrever o texto manualmente, ou combinar os dois para manter contexto e documento oficial juntos.</p>
+                    </div>
+
+                    <form id="contractForm" class="space-y-4">
+                        <input type="hidden" id="contractId">
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Título *</label>
+                            <input id="contractTitle" type="text" class="field" placeholder="Ex.: Termos de empréstimo de amostras" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Conteúdo manual</label>
+                            <textarea id="contractContent" rows="7" class="field resize-none" placeholder="Escreva aqui os termos e condições quando não houver ficheiro, ou adicione um resumo do documento anexado."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Ficheiro PDF / Word</label>
+                            <input id="contractFile" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="field file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-2 file:text-sky-200 file:font-semibold">
+                            <p class="text-xs text-gray-500 mt-2">Formatos aceites: PDF, DOC e DOCX. Máximo configurado no backend: 20 MB.</p>
+                        </div>
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-300">
+                                <input id="contractActive" type="checkbox" checked class="rounded border-gray-500 bg-gray-900 text-sky-400 focus:ring-sky-500">
+                                Termo activo
+                            </label>
+                            <label id="removeFileWrap" class="hidden inline-flex items-center gap-2 text-sm text-gray-300">
+                                <input id="contractRemoveFile" type="checkbox" class="rounded border-gray-500 bg-gray-900 text-red-400 focus:ring-red-500">
+                                Remover ficheiro actual
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <button type="button" id="cancelContractEdit" onclick="App.Contracts.cancelEdit()" class="app-btn-secondary hidden px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition">Cancelar edição</button>
+                            <button type="submit" id="contractSubmitBtn" class="app-btn-primary ml-auto inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-400 text-slate-950 px-4 py-3 rounded-xl text-sm font-bold transition">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span id="contractSubmitText">Guardar termo</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel p-5 space-y-5">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 text-white">
+                                <i data-lucide="folder-open" class="w-4 h-4 text-sky-300"></i>
+                                <span class="font-bold text-sm">Biblioteca de Termos</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Abra cada item para ler o conteúdo, pré-visualizar ou descarregar o documento.</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <select id="contractStatusFilter" class="field text-sm w-40">
+                                <option value="">Todos</option>
+                                <option value="active">Activos</option>
+                                <option value="inactive">Inactivos</option>
+                            </select>
+                            <input id="contractSearch" type="text" class="field text-sm w-48" placeholder="Pesquisar por título">
+                            <button onclick="App.Contracts.refresh()" class="app-btn-secondary px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition inline-flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4" id="contractRefreshIcon"></i> Actualizar
+                            </button>
+                        </div>
+                    </div>
+                    <div id="contractsList" class="space-y-3">
+                        <div class="skeleton-shimmer h-24 rounded-2xl"></div>
+                        <div class="skeleton-shimmer h-24 rounded-2xl"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======== TAB: EMPRÉSTIMOS ======== -->
+            <div id="section-loans" class="space-y-6 hidden">
+                <section class="grid grid-cols-1 md:grid-cols-4 gap-4" id="loanStats">
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                </section>
+
+                <div id="loanFormCard" class="panel app-panel-full p-5 space-y-5 hidden">
+                    <div>
+                        <div class="flex items-center gap-2 text-amber-300 mb-2">
+                            <i data-lucide="handshake" class="w-4 h-4"></i>
+                            <span class="font-bold text-sm" id="loanFormTitle">Novo Registo de Empréstimo</span>
+                        </div>
+                        <p class="text-sm text-gray-500 leading-relaxed">Registe um empréstimo de amostras, defina a data de devolução prevista e associe as amostras que foram cedidas.</p>
+                    </div>
+
+                    <form id="loanForm" class="space-y-4">
+                        <input type="hidden" id="loanId">
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-white mb-2">Emprestado a (nome/instituição) *</label>
+                                <input id="loanBorrowedTo" type="text" class="field" placeholder="Ex.: Universidade Eduardo Mondlane">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-white mb-2">Título / Referência</label>
+                                <input id="loanTitle" type="text" class="field" placeholder="Ex.: Empréstimo para investigação – UEM 2026">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-white mb-2">Data de empréstimo *</label>
+                                <input id="loanDate" type="date" class="field">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-white mb-2">Data prevista de devolução *</label>
+                                <input id="loanDueDate" type="date" class="field">
+                            </div>
+                        </div>
+
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Dados de contacto do receptor</p>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-white mb-2">Nome do contacto</label>
+                                    <input id="loanContactName" type="text" class="field" placeholder="Ex.: Dr. João Silva">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-white mb-2">Email do contacto</label>
+                                    <input id="loanContactEmail" type="email" class="field" placeholder="joao@exemplo.com">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-white mb-2">Telefone</label>
+                                    <input id="loanContactPhone" type="tel" class="field" placeholder="+258 84 000 0000">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Amostras emprestadas</label>
+                            <p class="text-xs text-gray-500 mb-2">Apenas amostras com estado <span class="text-amber-300 font-semibold">Emprestada</span> que ainda não estejam associadas a um empréstimo activo são listadas.</p>
+                            <div class="multiselect-wrapper" id="loanSamplesWrapper">
+                                <button type="button" class="multiselect-trigger" id="loanSamplesTrigger" onclick="App.Loans.toggleSamplesDropdown()">
+                                    <span id="loanSamplesLabel" class="text-gray-500 text-sm">Seleccionar amostras…</span>
+                                    <i data-lucide="chevrons-up-down" class="w-4 h-4 text-gray-500 shrink-0"></i>
+                                </button>
+                                <div class="multiselect-dropdown" id="loanSamplesDropdown">
+                                    <input type="text" class="multiselect-search" id="loanSamplesSearch" placeholder="Pesquisar amostra…" oninput="App.Loans.filterSamples(this.value)">
+                                    <div class="multiselect-options" id="loanSamplesOptions">
+                                        <div class="multiselect-empty">A carregar amostras…</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="loanSelectedTags" class="flex flex-wrap gap-2 mt-2"></div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Notas adicionais</label>
+                            <textarea id="loanNotes" rows="3" class="field resize-none" placeholder="Observações, condições especiais…"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Documento anexo (PDF / Word)</label>
+                            <input id="loanFile" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="field file:mr-3 file:rounded-lg file:border-0 file:bg-amber-500/20 file:px-3 file:py-2 file:text-amber-200 file:font-semibold">
+                            <div class="flex items-center gap-3 mt-2">
+                                <p class="text-xs text-gray-500">Formatos: PDF, DOC, DOCX — máx. 20 MB.</p>
+                                <label id="loanRemoveFileWrap" class="hidden inline-flex items-center gap-2 text-sm text-gray-300">
+                                    <input id="loanRemoveFile" type="checkbox" class="rounded border-gray-500 bg-gray-900 text-red-400 focus:ring-red-500">
+                                    Remover ficheiro actual
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-6 flex-wrap">
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-300">
+                                <input id="loanIsActive" type="checkbox" checked class="rounded border-gray-500 bg-gray-900 text-amber-400 focus:ring-amber-500">
+                                Empréstimo activo
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-300">
+                                <input id="loanPublished" type="checkbox" class="rounded border-gray-500 bg-gray-900 text-emerald-400 focus:ring-emerald-500">
+                                Houve publicação da amostra emprestada
+                            </label>
+                            <div class="flex-1 min-w-[200px]">
+                                <label class="block text-sm font-semibold text-white mb-2">Sequência de DNA (caso exista)</label>
+                                <input id="loanDnaSequence" type="text" class="field" placeholder="Ex.: GenBank: OK123456">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3">
+                            <button type="button" id="cancelLoanEdit" onclick="App.Loans.cancelEdit()" class="hidden app-btn-secondary px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition">Cancelar edição</button>
+                            <button type="submit" id="loanSubmitBtn" class="app-btn-primary ml-auto inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-3 rounded-xl text-sm font-bold transition">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span id="loanSubmitText">Registar empréstimo</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel p-5 space-y-5">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 text-white">
+                                <i data-lucide="handshake" class="w-4 h-4 text-amber-300"></i>
+                                <span class="font-bold text-sm">Registo de Empréstimos</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Empréstimos em atraso piscam em vermelho. Use o botão de devolução para registar o retorno da amostra.</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <select id="loanStatusFilter" class="field text-sm w-44">
+                                <option value="">Todos</option>
+                                <option value="active">Activos</option>
+                                <option value="returned">Devolvidos</option>
+                                <option value="overdue">Em atraso</option>
+                            </select>
+                            <input id="loanSearch" type="text" class="field text-sm w-48" placeholder="Pesquisar…">
+                            <button onclick="App.Loans.refresh()" class="app-btn-secondary px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition inline-flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4" id="loanRefreshIcon"></i> Actualizar
+                            </button>
+                        </div>
+                    </div>
+                    <div id="loansList" class="space-y-3">
+                        <div class="skeleton-shimmer h-24 rounded-2xl"></div>
+                        <div class="skeleton-shimmer h-24 rounded-2xl"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======== TAB: DOAÇÕES ======== -->
+            <div id="section-donations" class="space-y-6 hidden">
+                <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="donationStats">
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                    <div class="panel p-5"><div class="skeleton-shimmer h-16 rounded-xl"></div></div>
+                </section>
+
+                <div id="donationFormCard" class="panel app-panel-full p-5 space-y-5 hidden">
+                    <div>
+                        <div class="flex items-center gap-2 text-emerald-300 mb-2">
+                            <i data-lucide="gift" class="w-4 h-4"></i>
+                            <span class="font-bold text-sm" id="donationFormTitle">Nova Doação</span>
+                        </div>
+                        <p class="text-sm text-gray-500 leading-relaxed">Registe doações de amostras a outras instituições ou investigadores. Indique a data, o destinatário e uma descrição do que foi cedido.</p>
+                    </div>
+
+                    <form id="donationForm" class="space-y-4">
+                        <input type="hidden" id="donationId">
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-white mb-2">Doado a (nome/instituição) *</label>
+                                <input id="donationTo" type="text" class="field" placeholder="Ex.: Instituto Nacional de Saúde">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-white mb-2">Data de doação *</label>
+                                <input id="donationDate" type="date" class="field">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Descrição *</label>
+                            <textarea id="donationDescription" rows="4" class="field resize-none" placeholder="Descreva as amostras doadas, o propósito, as condições e qualquer informação relevante sobre a doação…"></textarea>
+                        </div>
+
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">Dados de contacto do receptor</p>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-white mb-2">Nome do contacto</label>
+                                    <input id="donationContactName" type="text" class="field" placeholder="Ex.: Dra. Ana Costa">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-white mb-2">Email do contacto</label>
+                                    <input id="donationContactEmail" type="email" class="field" placeholder="ana@exemplo.com">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-white mb-2">Telefone</label>
+                                    <input id="donationContactPhone" type="tel" class="field" placeholder="+258 84 000 0000">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-white mb-2">Documento anexo (PDF / Word)</label>
+                            <input id="donationFile" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="field file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-500/20 file:px-3 file:py-2 file:text-emerald-200 file:font-semibold">
+                            <div class="flex items-center gap-3 mt-2">
+                                <p class="text-xs text-gray-500">Formatos: PDF, DOC, DOCX — máx. 20 MB.</p>
+                                <label id="donationRemoveFileWrap" class="hidden inline-flex items-center gap-2 text-sm text-gray-300">
+                                    <input id="donationRemoveFile" type="checkbox" class="rounded border-gray-500 bg-gray-900 text-red-400 focus:ring-red-500">
+                                    Remover ficheiro actual
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3">
+                            <button type="button" id="cancelDonationEdit" onclick="App.Donations.cancelEdit()" class="hidden app-btn-secondary px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition">Cancelar edição</button>
+                            <button type="submit" id="donationSubmitBtn" class="app-btn-primary ml-auto inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-3 rounded-xl text-sm font-bold transition">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span id="donationSubmitText">Registar doação</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel p-5 space-y-5">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 text-white">
+                                <i data-lucide="gift" class="w-4 h-4 text-emerald-300"></i>
+                                <span class="font-bold text-sm">Registo de Doações</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Histórico de todas as doações realizadas pelo biobanco.</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <input id="donationSearch" type="text" class="field text-sm w-48" placeholder="Pesquisar…">
+                            <button onclick="App.Donations.refresh()" class="app-btn-secondary px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition inline-flex items-center gap-2">
+                                <i data-lucide="refresh-cw" class="w-4 h-4" id="donationRefreshIcon"></i> Actualizar
+                            </button>
+                        </div>
+                    </div>
+                    <div id="donationsList" class="space-y-3">
+                        <div class="skeleton-shimmer h-24 rounded-2xl"></div>
+                        <div class="skeleton-shimmer h-24 rounded-2xl"></div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<!-- ===== MODAL: Registar Devolução ===== -->
+<div class="modal-overlay" id="returnModal" onclick="App.Modals.handleBackdrop(event, 'returnModal')">
+    <div class="modal-box space-y-5">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h3 class="text-base font-bold text-white">Registar Devolução</h3>
+                <p class="text-sm text-gray-500 mt-1" id="returnModalSubtitle">—</p>
+            </div>
+            <button onclick="App.Modals.closeReturn()" class="text-gray-500 hover:text-gray-300 transition mt-0.5">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <input type="hidden" id="returnLoanId">
+
+        <div>
+            <label class="block text-sm font-semibold text-white mb-2">Data de devolução efectiva *</label>
+            <input type="date" id="returnDate" class="field" oninput="App.Loans.checkReturnFeedback()">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-white mb-2">Observações da devolução</label>
+            <textarea id="returnNotes" rows="3" class="field resize-none" placeholder="Estado das amostras, condições, notas da recepção…"></textarea>
+        </div>
+
+        <div id="returnEarlyLate" class="hidden rounded-xl p-3 text-sm font-semibold flex items-center gap-2"></div>
+
+        <div class="flex items-center justify-end gap-3">
+            <button onclick="App.Modals.closeReturn()" class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 text-sm font-semibold transition">Cancelar</button>
+            <button onclick="App.Loans.confirmReturn()" id="returnConfirmBtn" class="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-bold transition">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Confirmar devolução
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== MODAL: Pré-visualização de Documento ===== -->
+<div class="modal-overlay" id="previewModal" onclick="App.Modals.handleBackdrop(event, 'previewModal')">
+    <div class="preview-box">
+        <div class="flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="file-search" class="w-5 h-5 text-sky-300 shrink-0"></i>
+                <h3 class="text-sm font-bold text-white truncate" id="previewFileName">Documento</h3>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="App.Modals.triggerPreviewDownload()" class="px-3 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-200 text-xs font-semibold transition hover:bg-violet-500/25 flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Descarregar
+                </button>
+                <button onclick="App.Modals.closePreview()" class="text-gray-500 hover:text-gray-300 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+        <div id="previewContent" class="flex-1 rounded-xl overflow-hidden bg-gray-900/50 border border-gray-700/40 flex items-center justify-center min-h-0 relative">
+            <div id="previewLoading" class="flex flex-col items-center gap-3 text-gray-500 absolute inset-0 justify-center">
+                <div class="w-8 h-8 border-2 border-gray-600 border-t-sky-400 rounded-full animate-spin"></div>
+                <span class="text-sm">A carregar documento…</span>
+            </div>
+        </div>
+        <p id="previewWordNote" class="hidden text-xs text-amber-400 text-center">Pré-visualização disponível apenas para PDF. Utilize o botão Descarregar para abrir ficheiros Word.</p>
+    </div>
+</div>
+
+<!-- ===== MODAL: Confirmação de Eliminação ===== -->
+<div class="modal-overlay" id="deleteConfirmModal" onclick="App.Modals.handleBackdrop(event, 'deleteConfirmModal')">
+    <div class="delete-modal-box">
+        <div class="delete-modal-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+        </div>
+        <h3 class="delete-modal-title" id="deleteModalTitle">Eliminar registo?</h3>
+        <p class="delete-modal-text" id="deleteModalText">Tem a certeza de que pretende eliminar este registo? Esta acção não pode ser desfeita.</p>
+        <div class="delete-modal-item" id="deleteModalItem">
+            <div class="delete-modal-item-label">Registo</div>
+            <div class="delete-modal-item-value" id="deleteModalItemValue">—</div>
+        </div>
+        <div class="delete-modal-actions">
+            <button onclick="App.Modals.closeDelete()" class="delete-modal-btn-cancel">Cancelar</button>
+            <button onclick="App.Modals.confirmDelete()" id="deleteConfirmBtn" class="delete-modal-btn-confirm">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                <span id="deleteConfirmText">Eliminar</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="auth.js?v=api-origin-20260520"></script>
+<script src="sidebar.js?v=api-origin-20260520"></script>
+<script>
+/* ================================================================
+   APP CORE — AJAX SPA Engine
+================================================================ */
+const App = (function() {
+    'use strict';
+
+    const BASE = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : `${window.location.origin}/api`;
+    const FILE_MAX = 20 * 1024 * 1024;
+    const token = () => localStorage.getItem('biobank_token') || '';
+
+    // Internal state
+    let state = {
+        contracts: [],
+        loans: [],
+        donations: [],
+        samples: [],
+        currentTab: 'contracts',
+        editingLoanId: null,
+        selectedLoanSamples: [],
+        deleteCallback: null,
+        returnLoanItem: null,
+        previewDownloadFn: null,
+        previewUrl: null
+    };
+
+    /* ---------- Toast System ---------- */
+    const Toast = {
+        container: null,
+        init() {
+            this.container = document.getElementById('toastContainer');
+            // Override global if not exists
+            if (!window.showAppToast) window.showAppToast = (type, msg) => this.show(type, msg);
+        },
+        show(type, message, duration = 4000) {
+            const el = document.createElement('div');
+            el.className = `toast-item toast-${type}`;
+            const icons = {
+                success: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+                error: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+                info: '<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+            };
+            el.innerHTML = `${icons[type] || icons.info}<span>${message}</span>`;
+            this.container.appendChild(el);
+            requestAnimationFrame(() => el.classList.add('show'));
+            setTimeout(() => {
+                el.classList.remove('show');
+                setTimeout(() => el.remove(), 400);
+            }, duration);
+        }
+    };
+
+    /* ---------- API ---------- */
+    const API = {
+        headers(json = false) {
+            const h = { Authorization: 'Bearer ' + token(), Accept: 'application/json' };
+            if (json) h['Content-Type'] = 'application/json';
+            return h;
+        },
+        async get(url) {
+            const r = await fetch(BASE + url, { headers: this.headers() });
+            if (!r.ok) throw new Error((await r.json().catch(()=>({}))).message || 'Erro na requisição');
+            return r.json();
+        },
+        async post(url, body, json = false) {
+            const r = await fetch(BASE + url, { method: 'POST', headers: this.headers(json), body: json ? JSON.stringify(body) : body });
+            const data = await r.json().catch(()=>({}));
+            if (!r.ok) throw new Error(data.message || 'Erro na requisição');
+            return data;
+        },
+        async put(url, body, json = false) {
+            if (!json) { body.append('_method', 'PUT'); return this.post(url, body, false); }
+            const r = await fetch(BASE + url, { method: 'PUT', headers: this.headers(true), body: JSON.stringify(body) });
+            const data = await r.json().catch(()=>({}));
+            if (!r.ok) throw new Error(data.message || 'Erro na requisição');
+            return data;
+        },
+        async del(url) {
+            const r = await fetch(BASE + url, { method: 'DELETE', headers: this.headers() });
+            const data = await r.json().catch(()=>({}));
+            if (!r.ok) throw new Error(data.message || 'Erro na requisição');
+            return data;
+        },
+        async download(url) {
+            const r = await fetch(BASE + url, { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/octet-stream' } });
+            if (!r.ok) throw new Error('Falha ao descarregar');
+            return r.blob();
+        }
+    };
+
+    /* ---------- Utilities ---------- */
+    const U = {
+        fmtDate(v) { return v ? new Date(v).toLocaleDateString('pt-PT', {dateStyle:'medium'}) : '—'; },
+        fmtDateTime(v) { return v ? new Date(v).toLocaleString('pt-PT', {dateStyle:'medium', timeStyle:'short'}) : '—'; },
+        esc(s) {
+            return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        },
+        isOverdue(loan) {
+            return loan.is_active && !loan.returned_at && loan.due_date && new Date(loan.due_date) < new Date();
+        },
+        daysLeft(loan) {
+            if (!loan.due_date) return null;
+            return Math.ceil((new Date(loan.due_date) - new Date()) / (86400000));
+        },
+        setBtnLoading(btn, text, loading = true) {
+            if (loading) {
+                btn.disabled = true;
+                btn.dataset.originalText = btn.querySelector('span')?.textContent || btn.textContent;
+                const span = btn.querySelector('span');
+                if (span) span.textContent = text;
+                else btn.textContent = text;
+            } else {
+                btn.disabled = false;
+                const orig = btn.dataset.originalText;
+                const span = btn.querySelector('span');
+                if (span && orig) span.textContent = orig;
+                else if (orig) btn.textContent = orig;
+            }
+        },
+        spinIcon(id, active) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('animate-spin', active);
+        }
+    };
+
+    /* ---------- Permissions ---------- */
+    const Perm = {
+        view()   { return typeof hasPermission !== 'undefined' ? hasPermission('contracts.view')   : true; },
+        manage() { return typeof hasPermission !== 'undefined' ? hasPermission('contracts.manage') : false; }
+    };
+
+    /* ---------- Contracts Module ---------- */
+    const Contracts = {
+        init() {
+            document.getElementById('contractForm').addEventListener('submit', e => this.save(e));
+            document.getElementById('contractStatusFilter').addEventListener('change', () => this.render());
+            document.getElementById('contractSearch').addEventListener('input', () => this.render());
+            document.getElementById('contractFile').addEventListener('change', e => {
+                if (e.target.files[0]?.size > FILE_MAX) {
+                    e.target.value = ''; Toast.show('error', 'O ficheiro excede o limite de 20 MB.');
+                }
+            });
+        },
+        async refresh() {
+            U.spinIcon('contractRefreshIcon', true);
+            const list = document.getElementById('contractsList');
+            list.innerHTML = '<div class="skeleton-shimmer h-24 rounded-2xl"></div><div class="skeleton-shimmer h-24 rounded-2xl"></div>';
+            try {
+                state.contracts = await API.get('/contracts');
+                this.renderStats();
+                this.render();
+            } catch(err) {
+                list.innerHTML = '<div class="panel app-empty-state p-6 text-center text-sm text-gray-500">Não foi possível carregar contratos e termos.</div>';
+                Toast.show('error', err.message);
+            } finally {
+                U.spinIcon('contractRefreshIcon', false);
+            }
+        },
+        renderStats() {
+            const rows = state.contracts;
+            const active = rows.filter(i=>i.is_active).length;
+            const files  = rows.filter(i=>i.has_file).length;
+            const manual = rows.filter(i=>i.content).length;
+            document.getElementById('contractStats').innerHTML = `
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Termos activos</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-sky-300">${active}</p><i data-lucide="badge-check" class="w-5 h-5 text-sky-300"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Com ficheiro anexado</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-violet-300">${files}</p><i data-lucide="paperclip" class="w-5 h-5 text-violet-300"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Com texto manual</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-emerald-300">${manual}</p><i data-lucide="file-text" class="w-5 h-5 text-emerald-300"></i></div>
+                </div>`;
+            lucide.createIcons();
+        },
+        getFiltered() {
+            const status = document.getElementById('contractStatusFilter').value;
+            const q = document.getElementById('contractSearch').value.trim().toLowerCase();
+            return state.contracts.filter(item => {
+                const okStatus = !status || (status==='active' ? item.is_active : !item.is_active);
+                const okSearch = !q || (item.title||'').toLowerCase().includes(q) || (item.content||'').toLowerCase().includes(q);
+                return okStatus && okSearch;
+            });
+        },
+        render() {
+            const rows = this.getFiltered();
+            const list = document.getElementById('contractsList');
+            if (!rows.length) {
+                list.innerHTML = '<div class="panel app-empty-state p-6 text-center text-sm text-gray-500">Nenhum termo encontrado com os filtros actuais.</div>';
+                return;
+            }
+            list.innerHTML = rows.map(item => this.buildCard(item)).join('');
+            lucide.createIcons();
+        },
+        buildCard(item, animate = false) {
+            const statusCls = item.is_active
+                ? 'bg-sky-500/10 border-sky-500/20 text-sky-300'
+                : 'bg-gray-500/10 border-gray-500/20 text-gray-300';
+            const excerpt = item.content ? U.esc(item.content).replace(/\n/g,'<br>').slice(0,1200) : '';
+            const isPdf = (item.file_mime||'').includes('pdf') || (item.file_name||'').toLowerCase().endsWith('.pdf');
+            const animCls = animate ? 'item-enter' : '';
+            return `
+            <details class="accordion app-record-card rounded-2xl border border-gray-700/40 bg-gray-800/20 p-4 ${animCls}" data-id="${item.id}">
+                <summary class="list-none cursor-pointer flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusCls}">${item.is_active?'Activo':'Inactivo'}</span>
+                            ${item.has_file?'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-violet-500/20 bg-violet-500/10 text-violet-200 text-[11px] font-bold">Ficheiro</span>':''}
+                            ${item.content?'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-200 text-[11px] font-bold">Texto manual</span>':''}
+                        </div>
+                        <h3 class="text-base font-bold text-white mt-3">${U.esc(item.title)}</h3>
+                        <p class="text-xs text-gray-500 mt-1">Actualizado ${U.fmtDateTime(item.updated_at)}${item.updater?.name?' · por '+U.esc(item.updater.name):''}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        ${item.has_file?`
+                            ${isPdf?`<button type="button" onclick="event.stopPropagation();App.Modals.openPreview('${BASE}/contracts/${item.id}/download','${U.esc(item.file_name||'contrato')}','${U.esc(item.file_mime||'')}');" class="px-4 py-2 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-200 text-sm font-semibold transition hover:bg-sky-500/25 flex items-center gap-1.5"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Pré-visualizar</button>`:''}
+                            <button type="button" onclick="event.stopPropagation();App.Contracts.download(event,${item.id},'${U.esc(item.file_name||'contrato')}')" class="px-4 py-2 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-200 text-sm font-semibold transition hover:bg-violet-500/25 flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Descarregar</button>
+                        `:''}
+                        ${Perm.manage()?`
+                            <button type="button" onclick="event.stopPropagation();App.Contracts.startEdit(${item.id})" class="px-4 py-2 rounded-xl bg-gray-500/15 border border-gray-500/25 text-gray-200 text-sm font-semibold transition hover:bg-gray-500/25">Editar</button>
+                            <button type="button" onclick="event.stopPropagation();App.Contracts.confirmDelete(${item.id})" class="px-4 py-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-200 text-sm font-semibold transition hover:bg-red-500/25">Eliminar</button>
+                        `:''}
+                    </div>
+                </summary>
+                <div class="mt-4 pt-4 border-t border-gray-700/40 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div class="app-soft-card rounded-2xl bg-gray-900/30 border border-gray-700/30 p-4">
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold mb-2">Resumo</p>
+                            <div class="space-y-2 text-gray-300">
+                                <p><strong class="text-white">Criado:</strong> ${U.fmtDateTime(item.created_at)}</p>
+                                <p><strong class="text-white">Criador:</strong> ${U.esc(item.creator?.name||'—')}</p>
+                                <p><strong class="text-white">Documento:</strong> ${item.file_name?U.esc(item.file_name):'Sem ficheiro anexado'}</p>
+                            </div>
+                        </div>
+                        <div class="app-soft-card rounded-2xl bg-gray-900/30 border border-gray-700/30 p-4">
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold mb-2">Leitura rápida</p>
+                            <div class="text-sm text-gray-300 leading-relaxed">${excerpt||'<span class="text-gray-500">Sem conteúdo manual registado.</span>'}</div>
+                        </div>
+                    </div>
+                </div>
+            </details>`;
+        },
+        async save(e) {
+            e.preventDefault();
+            const id = document.getElementById('contractId').value;
+            const title = document.getElementById('contractTitle').value.trim();
+            const content = document.getElementById('contractContent').value.trim();
+            const file = document.getElementById('contractFile').files[0];
+            const currentFile = document.getElementById('removeFileWrap').dataset.currentHasFile === '1';
+            const removeFile = document.getElementById('contractRemoveFile').checked;
+            const btn = document.getElementById('contractSubmitBtn');
+
+            if (!title) return Toast.show('error', 'Informe o título do termo.');
+            if (!content && !file && !(currentFile && !removeFile)) return Toast.show('error', 'Adicione um ficheiro ou escreva o conteúdo manual.');
+            if (file && file.size > FILE_MAX) return Toast.show('error', 'O ficheiro excede o limite de 20 MB.');
+
+            const fd = new FormData();
+            fd.append('title', title);
+            fd.append('content', content);
+            fd.append('is_active', document.getElementById('contractActive').checked ? '1' : '0');
+            if (file) fd.append('file', file);
+            if (removeFile) fd.append('remove_file', '1');
+
+            U.setBtnLoading(btn, id ? 'A guardar…' : 'A criar…');
+            try {
+                let data;
+                if (id) {
+                    fd.append('_method', 'PUT');
+                    data = await API.post(`/contracts/${id}`, fd);
+                    // Update local state
+                    const idx = state.contracts.findIndex(c => Number(c.id) === Number(id));
+                    if (idx >= 0) {
+                        state.contracts[idx] = { ...state.contracts[idx], ...data.data || data, title, content, is_active: document.getElementById('contractActive').checked, has_file: data.data?.has_file ?? state.contracts[idx].has_file };
+                    }
+                    this.renderStats(); this.render();
+                    Toast.show('success', data.message || 'Termo actualizado com sucesso!');
+                } else {
+                    data = await API.post('/contracts', fd);
+                    const newItem = data.data || data;
+                    if (newItem && newItem.id) {
+                        state.contracts.unshift(newItem);
+                        this.renderStats();
+                        // Re-render with animation for first item
+                        const list = document.getElementById('contractsList');
+                        const html = this.buildCard(newItem, true);
+                        if (list.firstElementChild) list.insertAdjacentHTML('afterbegin', html);
+                        else this.render();
+                        lucide.createIcons();
+                    }
+                    Toast.show('success', data.message || 'Termo criado com sucesso!');
+                }
+                this.cancelEdit();
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+            }
+        },
+        startEdit(id) {
+            const item = state.contracts.find(c => Number(c.id) === Number(id));
+            if (!item) return;
+            document.getElementById('contractId').value = item.id;
+            document.getElementById('contractTitle').value = item.title || '';
+            document.getElementById('contractContent').value = item.content || '';
+            document.getElementById('contractActive').checked = !!item.is_active;
+            document.getElementById('contractRemoveFile').checked = false;
+            document.getElementById('removeFileWrap').classList.toggle('hidden', !item.has_file);
+            document.getElementById('removeFileWrap').dataset.currentHasFile = item.has_file ? '1' : '';
+            document.getElementById('cancelContractEdit').classList.remove('hidden');
+            document.getElementById('contractFormTitle').textContent = 'Editar Termo / Contrato';
+            document.getElementById('contractSubmitText').textContent = 'Guardar alterações';
+            document.getElementById('contractFormCard').classList.remove('hidden');
+            document.getElementById('contractFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        cancelEdit() {
+            document.getElementById('contractForm').reset();
+            document.getElementById('contractId').value = '';
+            document.getElementById('contractActive').checked = true;
+            document.getElementById('contractRemoveFile').checked = false;
+            document.getElementById('removeFileWrap').classList.add('hidden');
+            document.getElementById('removeFileWrap').dataset.currentHasFile = '';
+            document.getElementById('cancelContractEdit').classList.add('hidden');
+            document.getElementById('contractFormTitle').textContent = 'Novo Termo / Contrato';
+            document.getElementById('contractSubmitText').textContent = 'Guardar termo';
+        },
+        confirmDelete(id) {
+            const item = state.contracts.find(c => Number(c.id) === Number(id));
+            if (!item) return;
+            Modals.openDelete({
+                title: 'Eliminar termo/contrato?',
+                text: 'Tem a certeza de que pretende eliminar este termo? Esta acção não pode ser desfeita e o ficheiro anexado será removido permanentemente.',
+                itemLabel: 'Título do termo',
+                itemValue: item.title || 'Sem título',
+                onConfirm: () => this.executeDelete(id)
+            });
+        },
+        async executeDelete(id) {
+            const btn = document.getElementById('deleteConfirmBtn');
+            U.setBtnLoading(btn, 'A eliminar…');
+            try {
+                const data = await API.del(`/contracts/${id}`);
+                // Animate removal
+                const el = document.querySelector(`#contractsList details[data-id='${id}']`);
+                if (el) {
+                    el.classList.add('item-exit');
+                    await new Promise(r => setTimeout(r, 260));
+                }
+                state.contracts = state.contracts.filter(c => Number(c.id) !== Number(id));
+                this.renderStats(); this.render();
+                if (String(document.getElementById('contractId').value) === String(id)) this.cancelEdit();
+                Toast.show('success', data.message || 'Termo removido com sucesso.');
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+                Modals.closeDelete();
+            }
+        },
+        async download(e, id, filename) {
+            e.stopPropagation();
+            try {
+                const blob = await API.download(`/contracts/${id}/download`);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = filename || `contrato_${id}`;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch(err) {
+                Toast.show('error', err.message);
+            }
+        }
+    };
+
+    /* ---------- Loans Module ---------- */
+    const Loans = {
+        init() {
+            document.getElementById('loanForm').addEventListener('submit', e => this.save(e));
+            document.getElementById('loanStatusFilter').addEventListener('change', () => this.render());
+            document.getElementById('loanSearch').addEventListener('input', () => this.render());
+            document.addEventListener('click', e => {
+                const wrapper = document.getElementById('loanSamplesWrapper');
+                if (wrapper && !wrapper.contains(e.target)) {
+                    document.getElementById('loanSamplesDropdown').classList.remove('open');
+                    document.getElementById('loanSamplesTrigger').classList.remove('open');
+                }
+            });
+        },
+        async refresh() {
+            U.spinIcon('loanRefreshIcon', true);
+            document.getElementById('loansList').innerHTML = '<div class="skeleton-shimmer h-24 rounded-2xl"></div><div class="skeleton-shimmer h-24 rounded-2xl"></div>';
+            try {
+                state.loans = await API.get('/loans');
+                this.renderStats(); this.render();
+                await this.loadSamples();
+            } catch(err) {
+                document.getElementById('loansList').innerHTML = '<div class="panel app-empty-state p-5 text-center text-sm text-gray-500">Não foi possível carregar os empréstimos.</div>';
+                Toast.show('error', err.message);
+            } finally {
+                U.spinIcon('loanRefreshIcon', false);
+            }
+        },
+        renderStats() {
+            const rows = state.loans;
+            const active = rows.filter(i => i.is_active && !i.returned_at).length;
+            const returned = rows.filter(i => i.returned_at).length;
+            const overdue = rows.filter(i => U.isOverdue(i)).length;
+            const published = rows.filter(i => i.has_publication).length;
+            document.getElementById('loanStats').innerHTML = `
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Empréstimos activos</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-amber-300">${active}</p><i data-lucide="handshake" class="w-5 h-5 text-amber-300"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Devolvidos</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-emerald-300">${returned}</p><i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-300"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5 ${overdue?'border-red-500/30':''}">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Em atraso</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold ${overdue?'text-red-400':'text-gray-400'}">${overdue}</p><i data-lucide="alarm-clock" class="w-5 h-5 ${overdue?'text-red-400':'text-gray-400'}"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Com publicação</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-violet-300">${published}</p><i data-lucide="book-open" class="w-5 h-5 text-violet-300"></i></div>
+                </div>`;
+            lucide.createIcons();
+        },
+        getFiltered() {
+            const status = document.getElementById('loanStatusFilter').value;
+            const q = document.getElementById('loanSearch').value.trim().toLowerCase();
+            return state.loans.filter(item => {
+                const overdue = U.isOverdue(item);
+                const returned = !!item.returned_at;
+                let okStatus = true;
+                if (status === 'active') okStatus = item.is_active && !returned;
+                if (status === 'returned') okStatus = returned;
+                if (status === 'overdue') okStatus = overdue;
+                const okSearch = !q || (item.title||'').toLowerCase().includes(q) || (item.borrowed_to||'').toLowerCase().includes(q) || (item.contact_name||'').toLowerCase().includes(q) || (item.contact_email||'').toLowerCase().includes(q);
+                return okStatus && okSearch;
+            });
+        },
+        render() {
+            const rows = this.getFiltered();
+            const list = document.getElementById('loansList');
+            if (!rows.length) {
+                list.innerHTML = '<div class="panel app-empty-state p-6 text-center text-sm text-gray-500">Nenhum empréstimo encontrado com os filtros actuais.</div>';
+                return;
+            }
+            list.innerHTML = rows.map(item => this.buildCard(item)).join('');
+            lucide.createIcons();
+        },
+        buildCard(item, animate = false) {
+            const overdue = U.isOverdue(item);
+            const returned = !!item.returned_at;
+            const dl = U.daysLeft(item);
+            const soonDue = !returned && !overdue && dl !== null && dl <= 3;
+            const cardCls = overdue ? 'overdue-blink rounded-2xl border bg-red-500/5 p-4' : 'rounded-2xl border border-gray-700/40 bg-gray-800/20 p-4';
+            let statusBadge;
+            if (returned) statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[11px] font-bold">Devolvido</span>';
+            else if (overdue) statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-red-500/40 bg-red-500/15 text-red-300 text-[11px] font-bold animate-pulse">⚠ Em atraso</span>';
+            else if (soonDue) statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-orange-500/40 bg-orange-500/15 text-orange-300 text-[11px] font-bold">⏰ Prazo em ${dl} dia(s)</span>`;
+            else if (item.is_active) statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300 text-[11px] font-bold">Activo</span>';
+            else statusBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-500/20 bg-gray-500/10 text-gray-400 text-[11px] font-bold">Inactivo</span>';
+
+            const samplesHtml = item.samples && item.samples.length
+                ? item.samples.map(s => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-200 text-[11px] font-mono font-semibold">${U.esc(s.lab_code||s)}</span>`).join(' ')
+                : '<span class="text-gray-500 text-xs">Nenhuma amostra associada</span>';
+
+            const overdueWarning = overdue ? `<div class="mt-3 flex items-center gap-2 text-red-400 text-xs font-semibold bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2"><i data-lucide="alarm-clock" class="w-4 h-4 shrink-0"></i>Data de devolução ultrapassada em ${Math.ceil((new Date()-new Date(item.due_date))/86400000)} dia(s). Registe a devolução ou actualize o prazo.</div>` : '';
+            const soonWarning = soonDue ? `<div class="mt-3 flex items-center gap-2 text-orange-400 text-xs font-semibold bg-orange-500/10 border border-orange-500/20 rounded-xl px-3 py-2"><i data-lucide="bell" class="w-4 h-4 shrink-0"></i>Prazo de devolução em ${dl} dia(s). Considere enviar um aviso ao contacto.</div>` : '';
+            const isPdf = (item.file_mime||'').includes('pdf') || (item.file_name||'').toLowerCase().endsWith('.pdf');
+            const notifyEligible = item.contact_email && !returned;
+            const notifyBtnLabel = overdue ? 'Aviso de atraso' : 'Enviar aviso';
+            const animCls = animate ? 'item-enter' : '';
+
+            return `
+            <details class="accordion ${cardCls} ${animCls}" data-id="${item.id}">
+                <summary class="list-none cursor-pointer flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${statusBadge}
+                            ${item.has_file?'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-violet-500/20 bg-violet-500/10 text-violet-200 text-[11px] font-bold"><i data-lucide="paperclip" class="w-3 h-3"></i> Ficheiro</span>':''}
+                            ${item.has_publication?'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-violet-500/20 bg-violet-500/10 text-violet-200 text-[11px] font-bold">Publicado</span>':''}
+                        </div>
+                        <h3 class="text-base font-bold text-white mt-2">${U.esc(item.title||'Empréstimo sem título')}</h3>
+                        <p class="text-xs text-gray-400 mt-1">
+                            Emprestado a <strong class="text-white">${U.esc(item.borrowed_to||'—')}</strong>
+                            · ${U.fmtDate(item.loan_date)}
+                            · Devolução prevista: <strong class="${overdue&&!returned?'text-red-400':soonDue?'text-orange-400':'text-white'}">${U.fmtDate(item.due_date)}</strong>
+                            ${item.contact_name?`· <span class="text-gray-500">Contacto: ${U.esc(item.contact_name)}</span>`:''}
+                        </p>
+                        ${overdueWarning}${soonWarning}
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        ${item.has_file?`
+                            ${isPdf?`<button type="button" onclick="event.stopPropagation();App.Modals.openPreview('${BASE}/loans/${item.id}/download','${U.esc(item.file_name||'documento')}','${U.esc(item.file_mime||'')}');" class="px-4 py-2 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-200 text-sm font-semibold transition hover:bg-sky-500/25 flex items-center gap-1.5"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Pré-visualizar</button>`:''}
+                            <button type="button" onclick="event.stopPropagation();App.Loans.download(event,${item.id},'${U.esc(item.file_name||'emprestimo')}')" class="px-4 py-2 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-200 text-sm font-semibold transition hover:bg-violet-500/25 flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Descarregar</button>
+                        `:''}
+                        ${notifyEligible && Perm.manage()?`<button type="button" onclick="event.stopPropagation();App.Loans.sendNotify(${item.id})" class="px-4 py-2 rounded-xl ${overdue?'bg-red-500/15 border border-red-500/25 text-red-200':'bg-orange-500/15 border border-orange-500/25 text-orange-200'} text-sm font-semibold transition hover:opacity-80 flex items-center gap-1.5"><i data-lucide="mail" class="w-3.5 h-3.5"></i> ${notifyBtnLabel}</button>`:''}
+                        ${(!returned && Perm.manage()) ? `<button type="button" onclick="event.stopPropagation();App.Modals.openReturn(${item.id})" class="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-200 text-sm font-semibold transition hover:bg-emerald-500/25 flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Registar devolução</button>` : ''}
+                        ${Perm.manage()?`
+                            <button type="button" onclick="event.stopPropagation();App.Loans.startEdit(${item.id})" class="px-4 py-2 rounded-xl bg-gray-500/15 border border-gray-500/25 text-gray-200 text-sm font-semibold transition hover:bg-gray-500/25">Editar</button>
+                            <button type="button" onclick="event.stopPropagation();App.Loans.confirmDelete(${item.id})" class="px-4 py-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-200 text-sm font-semibold transition hover:bg-red-500/25">Eliminar</button>
+                        `:''}
+                    </div>
+                </summary>
+                <div class="mt-4 pt-4 border-t border-gray-700/40 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div class="rounded-2xl bg-gray-900/30 border border-gray-700/30 p-4 space-y-2 text-gray-300">
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold mb-2">Detalhes do empréstimo</p>
+                            <p><strong class="text-white">Emprestado a:</strong> ${U.esc(item.borrowed_to||'—')}</p>
+                            <p><strong class="text-white">Data de empréstimo:</strong> ${U.fmtDate(item.loan_date)}</p>
+                            <p><strong class="text-white">Data prevista de devolução:</strong> ${U.fmtDate(item.due_date)}</p>
+                            ${item.returned_at?`<p><strong class="text-white">Data de devolução efectiva:</strong> <span class="text-emerald-300">${U.fmtDate(item.returned_at)}</span></p>`:''}
+                            ${item.return_notes?`<p><strong class="text-white">Notas da devolução:</strong> ${U.esc(item.return_notes)}</p>`:''}
+                            <p><strong class="text-white">Publicação:</strong> ${item.has_publication?'<span class="text-violet-300">Sim</span>':'<span class="text-gray-500">Não</span>'}</p>
+                            ${item.dna_sequence?`<p><strong class="text-white">DNA:</strong> <span class="text-sky-300 font-mono">${U.esc(item.dna_sequence)}</span></p>`:''}
+                            ${item.file_name?`<p><strong class="text-white">Ficheiro:</strong> ${U.esc(item.file_name)}</p>`:''}
+                        </div>
+                        <div class="rounded-2xl bg-gray-900/30 border border-gray-700/30 p-4 space-y-3">
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold">Contacto do receptor</p>
+                            <div class="space-y-1.5 text-gray-300">
+                                ${item.contact_name?`<p><strong class="text-white">Nome:</strong> ${U.esc(item.contact_name)}</p>`:''}
+                                ${item.contact_email?`<p><strong class="text-white">Email:</strong> <a href="mailto:${U.esc(item.contact_email)}" class="text-sky-400 hover:underline">${U.esc(item.contact_email)}</a></p>`:''}
+                                ${item.contact_phone?`<p><strong class="text-white">Telefone:</strong> <a href="tel:${U.esc(item.contact_phone)}" class="text-sky-400 hover:underline">${U.esc(item.contact_phone)}</a></p>`:''}
+                                ${!item.contact_name&&!item.contact_email&&!item.contact_phone?'<p class="text-gray-500 text-xs">Sem dados de contacto registados.</p>':''}
+                            </div>
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold pt-1">Amostras associadas</p>
+                            <div class="flex flex-wrap gap-1.5">${samplesHtml}</div>
+                            ${item.notes?`<p class="text-xs text-gray-400 leading-relaxed pt-1"><strong class="text-gray-300">Notas:</strong> ${U.esc(item.notes)}</p>`:''}
+                        </div>
+                    </div>
+                </div>
+            </details>`;
+        },
+        async save(e) {
+            e.preventDefault();
+            const id = document.getElementById('loanId').value;
+            const borrowedTo = document.getElementById('loanBorrowedTo').value.trim();
+            const title = document.getElementById('loanTitle').value.trim();
+            const loanDate = document.getElementById('loanDate').value;
+            const dueDate = document.getElementById('loanDueDate').value;
+            const notes = document.getElementById('loanNotes').value.trim();
+            const contactName = document.getElementById('loanContactName').value.trim();
+            const contactEmail = document.getElementById('loanContactEmail').value.trim();
+            const contactPhone = document.getElementById('loanContactPhone').value.trim();
+            const isActive = document.getElementById('loanIsActive').checked;
+            const hasPub = document.getElementById('loanPublished').checked;
+            const dnaSeq = document.getElementById('loanDnaSequence').value.trim();
+            const file = document.getElementById('loanFile').files[0];
+            const removeFile = document.getElementById('loanRemoveFile').checked;
+            const btn = document.getElementById('loanSubmitBtn');
+
+            if (!borrowedTo) return Toast.show('error', 'Indique a quem foi emprestado.');
+            if (!loanDate) return Toast.show('error', 'Indique a data de empréstimo.');
+            if (!dueDate) return Toast.show('error', 'Indique a data prevista de devolução.');
+            if (new Date(dueDate) < new Date(loanDate)) return Toast.show('error', 'A data de devolução não pode ser anterior ao empréstimo.');
+            if (file && file.size > FILE_MAX) return Toast.show('error', 'O ficheiro excede o limite de 20 MB.');
+
+            const fd = new FormData();
+            fd.append('borrowed_to', borrowedTo);
+            fd.append('title', title);
+            fd.append('loan_date', loanDate);
+            fd.append('due_date', dueDate);
+            fd.append('notes', notes);
+            fd.append('contact_name', contactName);
+            fd.append('contact_email', contactEmail);
+            fd.append('contact_phone', contactPhone);
+            fd.append('is_active', isActive ? '1' : '0');
+            fd.append('has_publication', hasPub ? '1' : '0');
+            fd.append('dna_sequence', dnaSeq);
+            state.selectedLoanSamples.forEach(sid => fd.append('sample_ids[]', sid));
+            if (file) fd.append('file', file);
+            if (removeFile) fd.append('remove_file', '1');
+
+            U.setBtnLoading(btn, id ? 'A guardar…' : 'A registar…');
+            try {
+                let data;
+                if (id) {
+                    fd.append('_method', 'PUT');
+                    data = await API.post(`/loans/${id}`, fd);
+                    const idx = state.loans.findIndex(l => Number(l.id) === Number(id));
+                    if (idx >= 0) state.loans[idx] = { ...state.loans[idx], ...data.data || data };
+                    this.renderStats(); this.render();
+                    Toast.show('success', data.message || 'Empréstimo actualizado com sucesso!');
+                } else {
+                    data = await API.post('/loans', fd);
+                    const newItem = data.data || data;
+                    if (newItem && newItem.id) {
+                        state.loans.unshift(newItem);
+                        this.renderStats();
+                        const list = document.getElementById('loansList');
+                        const html = this.buildCard(newItem, true);
+                        if (list.firstElementChild) list.insertAdjacentHTML('afterbegin', html);
+                        else this.render();
+                        lucide.createIcons();
+                    }
+                    Toast.show('success', data.message || 'Empréstimo registado com sucesso!');
+                }
+                this.cancelEdit();
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+            }
+        },
+        async startEdit(id) {
+            const item = state.loans.find(l => Number(l.id) === Number(id));
+            if (!item) return;
+            document.getElementById('loanId').value = item.id;
+            document.getElementById('loanBorrowedTo').value = item.borrowed_to || '';
+            document.getElementById('loanTitle').value = item.title || '';
+            document.getElementById('loanDate').value = (item.loan_date || '').slice(0,10);
+            document.getElementById('loanDueDate').value = (item.due_date || '').slice(0,10);
+            document.getElementById('loanNotes').value = item.notes || '';
+            document.getElementById('loanContactName').value = item.contact_name || '';
+            document.getElementById('loanContactEmail').value = item.contact_email || '';
+            document.getElementById('loanContactPhone').value = item.contact_phone || '';
+            document.getElementById('loanIsActive').checked = !!item.is_active;
+            document.getElementById('loanPublished').checked = !!item.has_publication;
+            document.getElementById('loanDnaSequence').value = item.dna_sequence || '';
+            document.getElementById('loanRemoveFileWrap').classList.toggle('hidden', !item.has_file);
+            document.getElementById('loanRemoveFileWrap').dataset.currentHasFile = item.has_file ? '1' : '';
+            document.getElementById('loanRemoveFile').checked = false;
+            state.selectedLoanSamples = [...(item.sample_ids || [])];
+            await this.loadSamples(id);
+            this.updateSamplesUI();
+            document.getElementById('cancelLoanEdit').classList.remove('hidden');
+            document.getElementById('loanFormTitle').textContent = 'Editar Empréstimo';
+            document.getElementById('loanSubmitText').textContent = 'Guardar alterações';
+            document.getElementById('loanFormCard').classList.remove('hidden');
+            document.getElementById('loanFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        cancelEdit() {
+            document.getElementById('loanForm').reset();
+            document.getElementById('loanId').value = '';
+            document.getElementById('loanIsActive').checked = true;
+            document.getElementById('loanPublished').checked = false;
+            document.getElementById('loanRemoveFileWrap').classList.add('hidden');
+            document.getElementById('loanRemoveFileWrap').dataset.currentHasFile = '';
+            document.getElementById('loanRemoveFile').checked = false;
+            state.selectedLoanSamples = [];
+            this.updateSamplesUI();
+            this.buildSamplesOptions();
+            document.getElementById('cancelLoanEdit').classList.add('hidden');
+            document.getElementById('loanFormTitle').textContent = 'Novo Registo de Empréstimo';
+            document.getElementById('loanSubmitText').textContent = 'Registar empréstimo';
+        },
+        confirmDelete(id) {
+            const item = state.loans.find(l => Number(l.id) === Number(id));
+            if (!item) return;
+            Modals.openDelete({
+                title: 'Eliminar empréstimo?',
+                text: 'Tem a certeza de que pretende eliminar este registo de empréstimo? Todas as amostras associadas serão desvinculadas e o ficheiro anexado será removido permanentemente.',
+                itemLabel: 'Empréstimo',
+                itemValue: item.title || item.borrowed_to || 'Sem identificação',
+                onConfirm: () => this.executeDelete(id)
+            });
+        },
+        async executeDelete(id) {
+            const btn = document.getElementById('deleteConfirmBtn');
+            U.setBtnLoading(btn, 'A eliminar…');
+            try {
+                const data = await API.del(`/loans/${id}`);
+                const el = document.querySelector(`#loansList details[data-id='${id}']`);
+                if (el) { el.classList.add('item-exit'); await new Promise(r => setTimeout(r, 260)); }
+                state.loans = state.loans.filter(l => Number(l.id) !== Number(id));
+                this.renderStats(); this.render();
+                if (String(document.getElementById('loanId').value) === String(id)) this.cancelEdit();
+                Toast.show('success', data.message || 'Empréstimo eliminado com sucesso.');
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+                Modals.closeDelete();
+            }
+        },
+        async download(e, id, filename) {
+            e.stopPropagation();
+            try {
+                const blob = await API.download(`/loans/${id}/download`);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = filename || `emprestimo_${id}`;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch(err) { Toast.show('error', err.message); }
+        },
+        async sendNotify(id) {
+            const item = state.loans.find(l => Number(l.id) === Number(id));
+            if (!item) return;
+            const dl = U.daysLeft(item);
+            const label = dl !== null && dl < 0
+                ? `Enviar aviso de ATRASO (${Math.abs(dl)} dia(s)) para ${item.contact_email}?`
+                : `Enviar aviso de prazo (${dl} dia(s) restante(s)) para ${item.contact_email}?`;
+            if (!confirm(label)) return;
+            try {
+                const data = await API.post(`/loans/${id}/notify`, {}, true);
+                Toast.show('success', data.message || 'Aviso enviado com sucesso!');
+            } catch(err) { Toast.show('error', err.message); }
+        },
+        // Samples multiselect
+        toggleSamplesDropdown() {
+            const dd = document.getElementById('loanSamplesDropdown');
+            const btn = document.getElementById('loanSamplesTrigger');
+            const isOpen = dd.classList.toggle('open');
+            btn.classList.toggle('open', isOpen);
+            if (isOpen) {
+                document.getElementById('loanSamplesSearch').value = '';
+                this.filterSamples('');
+                document.getElementById('loanSamplesSearch').focus();
+            }
+        },
+        async loadSamples(editingId = null) {
+            try {
+                const data = await API.get('/samples?status=emprestada&per_page=500');
+                const all = data.data || data || [];
+                const taken = new Set();
+                state.loans.forEach(loan => {
+                    if (loan.is_active && !loan.returned_at && loan.id !== editingId) {
+                        (loan.sample_ids || []).forEach(id => taken.add(id));
+                    }
+                });
+                state.samples = all.filter(s => !taken.has(s.id));
+                this.buildSamplesOptions();
+            } catch {
+                document.getElementById('loanSamplesOptions').innerHTML = '<div class="multiselect-empty">Não foi possível carregar amostras.</div>';
+            }
+        },
+        buildSamplesOptions() {
+            const container = document.getElementById('loanSamplesOptions');
+            if (!state.samples.length) {
+                container.innerHTML = '<div class="multiselect-empty">Nenhuma amostra disponível com estado <strong>Emprestada</strong>.</div>';
+                return;
+            }
+            container.innerHTML = state.samples.map(s => {
+                const sel = state.selectedLoanSamples.includes(s.id);
+                return `<label class="multiselect-option ${sel?'selected':''}" data-sample-id="${s.id}">
+                    <input type="checkbox" ${sel?'checked':''} onchange="App.Loans.toggleSample(${s.id}, this.checked)">
+                    <span><strong class="font-mono">${U.esc(s.lab_code)}</strong> · ${U.esc(s.field_code)} · ${U.esc(s.species)}</span>
+                </label>`;
+            }).join('');
+        },
+        filterSamples(q) {
+            const query = q.toLowerCase();
+            document.querySelectorAll('#loanSamplesOptions .multiselect-option').forEach(el => {
+                el.style.display = el.textContent.toLowerCase().includes(query) ? '' : 'none';
+            });
+        },
+        toggleSample(id, checked) {
+            if (checked) { if (!state.selectedLoanSamples.includes(id)) state.selectedLoanSamples.push(id); }
+            else { state.selectedLoanSamples = state.selectedLoanSamples.filter(x => x !== id); }
+            this.updateSamplesUI();
+        },
+        updateSamplesUI() {
+            const label = document.getElementById('loanSamplesLabel');
+            label.innerHTML = state.selectedLoanSamples.length
+                ? `<span class="text-sky-300 text-sm font-semibold">${state.selectedLoanSamples.length} amostra(s) seleccionada(s)</span>`
+                : '<span class="text-gray-500 text-sm">Seleccionar amostras…</span>';
+            const tags = document.getElementById('loanSelectedTags');
+            tags.innerHTML = state.selectedLoanSamples.map(id => {
+                const s = state.samples.find(x => x.id === id);
+                if (!s) return '';
+                return `<span class="ms-tag">${U.esc(s.lab_code)}<button type="button" onclick="App.Loans.toggleSample(${id},false);document.querySelector('#loanSamplesOptions [data-sample-id=\'${id}\'] input').checked=false;document.querySelector('#loanSamplesOptions [data-sample-id=\'${id}\']').classList.remove('selected')">×</button></span>`;
+            }).join('');
+            document.querySelectorAll('#loanSamplesOptions .multiselect-option').forEach(el => {
+                const sid = Number(el.dataset.sampleId);
+                const sel = state.selectedLoanSamples.includes(sid);
+                el.classList.toggle('selected', sel);
+                const cb = el.querySelector('input');
+                if (cb) cb.checked = sel;
+            });
+        },
+        // Return modal logic
+        checkReturnFeedback() {
+            if (!state.returnLoanItem) return;
+            const retDate = document.getElementById('returnDate').value;
+            const fb = document.getElementById('returnEarlyLate');
+            if (!retDate || !state.returnLoanItem.due_date) { fb.classList.add('hidden'); return; }
+            const ret = new Date(retDate); const due = new Date(state.returnLoanItem.due_date);
+            fb.classList.remove('hidden');
+            if (ret <= due) {
+                const days = Math.round((due - ret) / 86400000);
+                fb.className = 'mt-0 rounded-xl p-3 text-sm font-semibold flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300';
+                fb.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Devolução dentro do prazo${days>0?` — ${days} dia(s) antes do limite`:''}!`;
+            } else {
+                const days = Math.round((ret - due) / 86400000);
+                fb.className = 'mt-0 rounded-xl p-3 text-sm font-semibold flex items-center gap-2 bg-red-500/10 border border-red-500/20 text-red-300';
+                fb.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Devolução com ${days} dia(s) de atraso em relação ao prazo.`;
+            }
+        },
+        async confirmReturn() {
+            const id = document.getElementById('returnLoanId').value;
+            const date = document.getElementById('returnDate').value;
+            const notes = document.getElementById('returnNotes').value.trim();
+            const btn = document.getElementById('returnConfirmBtn');
+            if (!date) return Toast.show('error', 'Indique a data de devolução.');
+            U.setBtnLoading(btn, 'A registar…');
+            try {
+                const data = await API.post(`/loans/${id}/return`, { returned_at: date, return_notes: notes }, true);
+                const idx = state.loans.findIndex(l => Number(l.id) === Number(id));
+                if (idx >= 0) {
+                    state.loans[idx] = { ...state.loans[idx], returned_at: date, return_notes: notes, is_active: false };
+                }
+                this.renderStats(); this.render();
+                Modals.closeReturn();
+                Toast.show('success', data.message || 'Devolução registada com sucesso!');
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+            }
+        }
+    };
+
+    /* ---------- Donations Module ---------- */
+    const Donations = {
+        init() {
+            document.getElementById('donationForm').addEventListener('submit', e => this.save(e));
+            document.getElementById('donationSearch').addEventListener('input', () => this.render());
+        },
+        async refresh() {
+            U.spinIcon('donationRefreshIcon', true);
+            document.getElementById('donationsList').innerHTML = '<div class="skeleton-shimmer h-24 rounded-2xl"></div><div class="skeleton-shimmer h-24 rounded-2xl"></div>';
+            try {
+                state.donations = await API.get('/donations');
+                this.renderStats(); this.render();
+            } catch(err) {
+                document.getElementById('donationsList').innerHTML = '<div class="panel app-empty-state p-5 text-center text-sm text-gray-500">Não foi possível carregar as doações.</div>';
+                Toast.show('error', err.message);
+            } finally {
+                U.spinIcon('donationRefreshIcon', false);
+            }
+        },
+        renderStats() {
+            const rows = state.donations;
+            const total = rows.length;
+            const thisYear = rows.filter(i => (i.donation_date||'').startsWith(new Date().getFullYear().toString())).length;
+            const files = rows.filter(i => i.has_file).length;
+            document.getElementById('donationStats').innerHTML = `
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Total de doações</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-emerald-300">${total}</p><i data-lucide="gift" class="w-5 h-5 text-emerald-300"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Este ano</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-sky-300">${thisYear}</p><i data-lucide="calendar" class="w-5 h-5 text-sky-300"></i></div>
+                </div>
+                <div class="panel app-kpi-card p-5">
+                    <p class="text-[11px] uppercase tracking-[0.22em] text-gray-500 font-bold">Com ficheiro anexado</p>
+                    <div class="mt-3 flex items-end justify-between"><p class="text-3xl font-extrabold text-violet-300">${files}</p><i data-lucide="paperclip" class="w-5 h-5 text-violet-300"></i></div>
+                </div>`;
+            lucide.createIcons();
+        },
+        getFiltered() {
+            const q = document.getElementById('donationSearch').value.trim().toLowerCase();
+            return state.donations.filter(item => !q || (item.donated_to||'').toLowerCase().includes(q) || (item.description||'').toLowerCase().includes(q) || (item.contact_name||'').toLowerCase().includes(q));
+        },
+        render() {
+            const rows = this.getFiltered();
+            const list = document.getElementById('donationsList');
+            if (!rows.length) {
+                list.innerHTML = '<div class="panel app-empty-state p-6 text-center text-sm text-gray-500">Nenhuma doação encontrada.</div>';
+                return;
+            }
+            list.innerHTML = rows.map(item => this.buildCard(item)).join('');
+            lucide.createIcons();
+        },
+        buildCard(item, animate = false) {
+            const isPdf = (item.file_mime||'').includes('pdf') || (item.file_name||'').toLowerCase().endsWith('.pdf');
+            const animCls = animate ? 'item-enter' : '';
+            return `
+            <details class="accordion app-record-card rounded-2xl border border-gray-700/40 bg-gray-800/20 p-4 ${animCls}" data-id="${item.id}">
+                <summary class="list-none cursor-pointer flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[11px] font-bold">Doação</span>
+                            ${item.has_file?'<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-violet-500/20 bg-violet-500/10 text-violet-200 text-[11px] font-bold"><i data-lucide="paperclip" class="w-3 h-3"></i> Ficheiro</span>':''}
+                        </div>
+                        <h3 class="text-base font-bold text-white mt-2">Doado a <span class="text-emerald-300">${U.esc(item.donated_to||'—')}</span></h3>
+                        <p class="text-xs text-gray-500 mt-1">Data: ${U.fmtDate(item.donation_date)}${item.creator?.name?' · Registado por '+U.esc(item.creator.name):''}${item.contact_name?` · Contacto: ${U.esc(item.contact_name)}`:''}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        ${item.has_file?`
+                            ${isPdf?`<button type="button" onclick="event.stopPropagation();App.Modals.openPreview('${BASE}/donations/${item.id}/download','${U.esc(item.file_name||'documento')}','${U.esc(item.file_mime||'')}');" class="px-4 py-2 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-200 text-sm font-semibold transition hover:bg-sky-500/25 flex items-center gap-1.5"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Pré-visualizar</button>`:''}
+                            <button type="button" onclick="event.stopPropagation();App.Donations.download(event,${item.id},'${U.esc(item.file_name||'doacao')}')" class="px-4 py-2 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-200 text-sm font-semibold transition hover:bg-violet-500/25 flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Descarregar</button>
+                        `:''}
+                        ${Perm.manage()?`
+                            <button type="button" onclick="event.stopPropagation();App.Donations.startEdit(${item.id})" class="px-4 py-2 rounded-xl bg-gray-500/15 border border-gray-500/25 text-gray-200 text-sm font-semibold transition hover:bg-gray-500/25">Editar</button>
+                            <button type="button" onclick="event.stopPropagation();App.Donations.confirmDelete(${item.id})" class="px-4 py-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-200 text-sm font-semibold transition hover:bg-red-500/25">Eliminar</button>
+                        `:''}
+                    </div>
+                </summary>
+                <div class="mt-4 pt-4 border-t border-gray-700/40">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div class="rounded-2xl bg-gray-900/30 border border-gray-700/30 p-4 text-gray-300 space-y-2">
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold mb-2">Descrição</p>
+                            <p class="leading-relaxed">${U.esc(item.description||'—')}</p>
+                            ${item.file_name?`<p class="pt-1"><strong class="text-white">Ficheiro:</strong> ${U.esc(item.file_name)}</p>`:''}
+                        </div>
+                        <div class="rounded-2xl bg-gray-900/30 border border-gray-700/30 p-4 space-y-2">
+                            <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 font-bold mb-2">Contacto do receptor</p>
+                            <div class="space-y-1.5 text-gray-300">
+                                ${item.contact_name?`<p><strong class="text-white">Nome:</strong> ${U.esc(item.contact_name)}</p>`:''}
+                                ${item.contact_email?`<p><strong class="text-white">Email:</strong> <a href="mailto:${U.esc(item.contact_email)}" class="text-sky-400 hover:underline">${U.esc(item.contact_email)}</a></p>`:''}
+                                ${item.contact_phone?`<p><strong class="text-white">Telefone:</strong> <a href="tel:${U.esc(item.contact_phone)}" class="text-sky-400 hover:underline">${U.esc(item.contact_phone)}</a></p>`:''}
+                                ${!item.contact_name&&!item.contact_email&&!item.contact_phone?'<p class="text-gray-500 text-xs">Sem dados de contacto registados.</p>':''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </details>`;
+        },
+        async save(e) {
+            e.preventDefault();
+            const id = document.getElementById('donationId').value;
+            const to = document.getElementById('donationTo').value.trim();
+            const date = document.getElementById('donationDate').value;
+            const desc = document.getElementById('donationDescription').value.trim();
+            const contactName = document.getElementById('donationContactName').value.trim();
+            const contactEmail = document.getElementById('donationContactEmail').value.trim();
+            const contactPhone = document.getElementById('donationContactPhone').value.trim();
+            const file = document.getElementById('donationFile').files[0];
+            const removeFile = document.getElementById('donationRemoveFile').checked;
+            const btn = document.getElementById('donationSubmitBtn');
+
+            if (!to) return Toast.show('error', 'Indique o destinatário da doação.');
+            if (!date) return Toast.show('error', 'Indique a data de doação.');
+            if (!desc) return Toast.show('error', 'Escreva uma descrição da doação.');
+            if (file && file.size > FILE_MAX) return Toast.show('error', 'O ficheiro excede o limite de 20 MB.');
+
+            const fd = new FormData();
+            fd.append('donated_to', to);
+            fd.append('donation_date', date);
+            fd.append('description', desc);
+            fd.append('contact_name', contactName);
+            fd.append('contact_email', contactEmail);
+            fd.append('contact_phone', contactPhone);
+            if (file) fd.append('file', file);
+            if (removeFile) fd.append('remove_file', '1');
+
+            U.setBtnLoading(btn, id ? 'A guardar…' : 'A registar…');
+            try {
+                let data;
+                if (id) {
+                    fd.append('_method', 'PUT');
+                    data = await API.post(`/donations/${id}`, fd);
+                    const idx = state.donations.findIndex(d => Number(d.id) === Number(id));
+                    if (idx >= 0) state.donations[idx] = { ...state.donations[idx], ...data.data || data };
+                    this.renderStats(); this.render();
+                    Toast.show('success', data.message || 'Doação actualizada com sucesso!');
+                } else {
+                    data = await API.post('/donations', fd);
+                    const newItem = data.data || data;
+                    if (newItem && newItem.id) {
+                        state.donations.unshift(newItem);
+                        this.renderStats();
+                        const list = document.getElementById('donationsList');
+                        const html = this.buildCard(newItem, true);
+                        if (list.firstElementChild) list.insertAdjacentHTML('afterbegin', html);
+                        else this.render();
+                        lucide.createIcons();
+                    }
+                    Toast.show('success', data.message || 'Doação registada com sucesso!');
+                }
+                this.cancelEdit();
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+            }
+        },
+        startEdit(id) {
+            const item = state.donations.find(d => Number(d.id) === Number(id));
+            if (!item) return;
+            document.getElementById('donationId').value = item.id;
+            document.getElementById('donationTo').value = item.donated_to || '';
+            document.getElementById('donationDate').value = (item.donation_date || '').slice(0,10);
+            document.getElementById('donationDescription').value = item.description || '';
+            document.getElementById('donationContactName').value = item.contact_name || '';
+            document.getElementById('donationContactEmail').value = item.contact_email || '';
+            document.getElementById('donationContactPhone').value = item.contact_phone || '';
+            document.getElementById('donationRemoveFileWrap').classList.toggle('hidden', !item.has_file);
+            document.getElementById('donationRemoveFileWrap').dataset.currentHasFile = item.has_file ? '1' : '';
+            document.getElementById('donationRemoveFile').checked = false;
+            document.getElementById('cancelDonationEdit').classList.remove('hidden');
+            document.getElementById('donationFormTitle').textContent = 'Editar Doação';
+            document.getElementById('donationSubmitText').textContent = 'Guardar alterações';
+            document.getElementById('donationFormCard').classList.remove('hidden');
+            document.getElementById('donationFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        cancelEdit() {
+            document.getElementById('donationForm').reset();
+            document.getElementById('donationId').value = '';
+            document.getElementById('donationRemoveFileWrap').classList.add('hidden');
+            document.getElementById('donationRemoveFileWrap').dataset.currentHasFile = '';
+            document.getElementById('donationRemoveFile').checked = false;
+            document.getElementById('cancelDonationEdit').classList.add('hidden');
+            document.getElementById('donationFormTitle').textContent = 'Nova Doação';
+            document.getElementById('donationSubmitText').textContent = 'Registar doação';
+        },
+        confirmDelete(id) {
+            const item = state.donations.find(d => Number(d.id) === Number(id));
+            if (!item) return;
+            Modals.openDelete({
+                title: 'Eliminar doação?',
+                text: 'Tem a certeza de que pretende eliminar este registo de doação? O ficheiro anexado será removido permanentemente.',
+                itemLabel: 'Doação para',
+                itemValue: item.donated_to || 'Sem identificação',
+                onConfirm: () => this.executeDelete(id)
+            });
+        },
+        async executeDelete(id) {
+            const btn = document.getElementById('deleteConfirmBtn');
+            U.setBtnLoading(btn, 'A eliminar…');
+            try {
+                const data = await API.del(`/donations/${id}`);
+                const el = document.querySelector(`#donationsList details[data-id='${id}']`);
+                if (el) { el.classList.add('item-exit'); await new Promise(r => setTimeout(r, 260)); }
+                state.donations = state.donations.filter(d => Number(d.id) !== Number(id));
+                this.renderStats(); this.render();
+                if (String(document.getElementById('donationId').value) === String(id)) this.cancelEdit();
+                Toast.show('success', data.message || 'Doação eliminada com sucesso.');
+            } catch(err) {
+                Toast.show('error', err.message);
+            } finally {
+                U.setBtnLoading(btn, '', false);
+                Modals.closeDelete();
+            }
+        },
+        async download(e, id, filename) {
+            e.stopPropagation();
+            try {
+                const blob = await API.download(`/donations/${id}/download`);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = filename || `doacao_${id}`;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch(err) { Toast.show('error', err.message); }
+        }
+    };
+
+    /* ---------- Modals ---------- */
+    const Modals = {
+        openDelete(opts) {
+            document.getElementById('deleteModalTitle').textContent = opts.title || 'Eliminar registo?';
+            document.getElementById('deleteModalText').textContent = opts.text || 'Tem a certeza de que pretende eliminar este registo? Esta acção não pode ser desfeita.';
+            document.getElementById('deleteModalItemValue').textContent = opts.itemValue || '—';
+            const box = document.getElementById('deleteModalItem');
+            if (opts.itemLabel) { box.querySelector('.delete-modal-item-label').textContent = opts.itemLabel; box.style.display = 'block'; }
+            else box.style.display = 'none';
+            state.deleteCallback = opts.onConfirm;
+            document.getElementById('deleteConfirmModal').classList.add('open');
+            lucide.createIcons();
+        },
+        closeDelete() {
+            document.getElementById('deleteConfirmModal').classList.remove('open');
+            state.deleteCallback = null;
+        },
+        confirmDelete() {
+            if (state.deleteCallback) state.deleteCallback();
+        },
+        openReturn(id) {
+            state.returnLoanItem = state.loans.find(l => Number(l.id) === Number(id));
+            if (!state.returnLoanItem) return;
+            document.getElementById('returnLoanId').value = id;
+            document.getElementById('returnDate').value = new Date().toISOString().slice(0,10);
+            document.getElementById('returnNotes').value = '';
+            document.getElementById('returnEarlyLate').classList.add('hidden');
+            document.getElementById('returnModalSubtitle').textContent = `Empréstimo: ${state.returnLoanItem.title || state.returnLoanItem.borrowed_to || '—'} · Prazo: ${U.fmtDate(state.returnLoanItem.due_date)}`;
+            document.getElementById('returnModal').classList.add('open');
+            Loans.checkReturnFeedback();
+            lucide.createIcons();
+        },
+        closeReturn() {
+            document.getElementById('returnModal').classList.remove('open');
+            state.returnLoanItem = null;
+        },
+        openPreview(fetchUrl, filename, mime) {
+            const modal = document.getElementById('previewModal');
+            const content = document.getElementById('previewContent');
+            const loading = document.getElementById('previewLoading');
+            const nameEl = document.getElementById('previewFileName');
+            const noteEl = document.getElementById('previewWordNote');
+            nameEl.textContent = filename || 'Documento';
+            noteEl.classList.add('hidden');
+            state.previewUrl = fetchUrl;
+            content.innerHTML = '';
+            loading.style.display = 'flex';
+            content.appendChild(loading);
+            modal.classList.add('open');
+            lucide.createIcons();
+            const isPdf = mime === 'application/pdf' || (filename||'').toLowerCase().endsWith('.pdf');
+            fetch(fetchUrl, { headers: { Authorization: 'Bearer ' + token(), Accept: 'application/octet-stream' } })
+                .then(r => { if (!r.ok) throw new Error('Falha ao carregar'); return r.blob(); })
+                .then(blob => {
+                    const url = URL.createObjectURL(blob);
+                    state.previewDownloadFn = () => { const a = document.createElement('a'); a.href = url; a.download = filename || 'documento'; document.body.appendChild(a); a.click(); a.remove(); };
+                    loading.style.display = 'none';
+                    if (isPdf) {
+                        const iframe = document.createElement('iframe');
+                        iframe.src = url;
+                        iframe.style.cssText = 'width:100%;height:100%;border:none;border-radius:0.75rem;background:#fff';
+                        content.appendChild(iframe);
+                    } else {
+                        noteEl.classList.remove('hidden');
+                        const div = document.createElement('div');
+                        div.className = 'flex flex-col items-center gap-4 text-gray-500';
+                        div.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-14 h-14 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><p class="text-sm">Ficheiro Word — clique em <strong class="text-white">Descarregar</strong> para abrir.</p>`;
+                        content.appendChild(div);
+                    }
+                })
+                .catch(() => {
+                    loading.style.display = 'none';
+                    const div = document.createElement('div');
+                    div.className = 'text-sm text-red-400';
+                    div.textContent = 'Não foi possível carregar o documento.';
+                    content.appendChild(div);
+                    Toast.show('error', 'Não foi possível carregar o documento.');
+                });
+        },
+        closePreview() {
+            document.getElementById('previewModal').classList.remove('open');
+            state.previewDownloadFn = null;
+            state.previewUrl = null;
+            setTimeout(() => {
+                const content = document.getElementById('previewContent');
+                content.innerHTML = '';
+                const loading = document.createElement('div');
+                loading.id = 'previewLoading';
+                loading.className = 'flex flex-col items-center gap-3 text-gray-500 absolute inset-0 justify-center';
+                loading.innerHTML = '<div class="w-8 h-8 border-2 border-gray-600 border-t-sky-400 rounded-full animate-spin"></div><span class="text-sm">A carregar documento…</span>';
+                content.appendChild(loading);
+            }, 300);
+        },
+        triggerPreviewDownload() {
+            if (state.previewDownloadFn) state.previewDownloadFn();
+        },
+        handleBackdrop(e, modalId) {
+            if (e.target === document.getElementById(modalId)) {
+                if (modalId === 'deleteConfirmModal') this.closeDelete();
+                if (modalId === 'returnModal') this.closeReturn();
+                if (modalId === 'previewModal') this.closePreview();
+            }
+        }
+    };
+
+    /* ---------- Tab Switching ---------- */
+    function switchTab(tab) {
+        state.currentTab = tab;
+        ['contracts','loans','donations'].forEach(t => {
+            document.getElementById(`section-${t}`).classList.toggle('hidden', t !== tab);
+            document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+        });
+        if (tab === 'loans' && !state.loans.length) Loans.refresh();
+        if (tab === 'donations' && !state.donations.length) Donations.refresh();
+        lucide.createIcons();
+    }
+
+    /* ---------- Boot ---------- */
+    function boot() {
+        Toast.init();
+        const main = document.getElementById('mainContent');
+        const denied = document.getElementById('accessDenied');
+        if (!Perm.view()) {
+            main.classList.add('hidden');
+            denied.classList.remove('hidden'); denied.classList.add('flex');
+            lucide.createIcons(); return;
+        }
+        denied.classList.add('hidden'); denied.classList.remove('flex');
+        main.classList.remove('hidden');
+        const canManage = Perm.manage();
+        document.getElementById('contractFormCard').classList.toggle('hidden', !canManage);
+        document.getElementById('loanFormCard').classList.toggle('hidden', !canManage);
+        document.getElementById('donationFormCard').classList.toggle('hidden', !canManage);
+        Contracts.init(); Loans.init(); Donations.init();
+        Contracts.refresh();
+        // Header user
+        const user = typeof auth !== 'undefined' ? auth.getUser() : null;
+        const initials = user?.name ? user.name.split(' ').slice(0,2).map(p=>p[0]).join('').toUpperCase() : '?';
+        document.getElementById('headerUserInitials').textContent = initials;
+        const today = new Date().toISOString().slice(0,10);
+        document.getElementById('loanDate').value = today;
+        document.getElementById('donationDate').value = today;
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                Modals.closeDelete(); Modals.closeReturn(); Modals.closePreview();
+            }
+        });
+    }
+
+    return {
+        switchTab, Contracts, Loans, Donations, Modals,
+        boot() { setTimeout(boot, 0); }
+    };
+})();
+
+App.boot();
+</script>
+</body>
+</html>

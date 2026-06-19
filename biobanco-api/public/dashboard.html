@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Biobanco MHN</title>
+
+    <!-- Aplicar tema antes do render para evitar flash -->
+    <script>
+        (function(){
+            var s = localStorage.getItem('biobank_theme');
+            var p = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (s === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <link rel="stylesheet" href="theme.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                colors: {
+                    uem: { green:'#009739', yellow:'#FFD100', red:'#E4002B', blue:'#005A87' },
+                    dark: { bg:'#0f172a', card:'#1e293b', text:'#f1f5f9', muted:'#94a3b8' }
+                },
+                fontFamily: { sans:['Inter','sans-serif'], mono:['Roboto Mono','monospace'] }
+            }}
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;700&display=swap');
+
+        body { font-family:'Inter',sans-serif; }
+        ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+
+        .fade-in{animation:fadeIn 0.5s cubic-bezier(0.4,0,0.2,1) both}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+        .nav-item.active{background:rgba(0,151,57,0.12);color:#4ade80;border-right:3px solid #4ade80;font-weight:600}
+        .nav-item:not(.active):hover{background:rgba(255,255,255,0.05)}
+
+        .stripe{height:3px;background:linear-gradient(90deg,#009739 33%,#FFD100 33% 66%,#E4002B 66%)}
+
+        /* KPI cards */
+        .kpi-card{transition:transform 0.2s,box-shadow 0.2s}
+        .kpi-card:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,0.35)}
+
+        /* Alert pulse */
+        @keyframes alertPulse{0%,100%{box-shadow:0 0 0 0 rgba(228,0,43,0.5)}50%{box-shadow:0 0 0 8px rgba(228,0,43,0)}}
+        .alert-pulse{animation:alertPulse 2s ease-in-out infinite}
+
+        /* Skeleton */
+        .skeleton{background:linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:0.75rem}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+        /* Monitor dot */
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+        .live-dot{animation:blink 1.5s ease-in-out infinite}
+
+        /* Chart containers */
+        .chart-wrap{position:relative}
+
+        /* Scrollbar in activity panel */
+        #activityFeed::-webkit-scrollbar{width:4px}
+        #activityFeed::-webkit-scrollbar-thumb{background:#334155;border-radius:2px}
+
+        /* Light chart grid overrides applied via JS */
+        /* Tema claro/escuro gerido globalmente por sidebar.js */
+    </style>
+</head>
+
+<body data-page="dashboard" class="bg-dark-bg text-dark-text h-screen overflow-hidden antialiased selection:bg-uem-green selection:text-white">
+<div class="flex h-full">
+
+<!-- ══════════════════════════════════ SIDEBAR ══════════════════════════════════ -->
+<!-- Sidebar injectada pelo sidebar.js com base nas permissões do utilizador -->
+<div id="sidebar-container"></div>
+
+<!-- ══════════════════════════════════ MAIN ══════════════════════════════════ -->
+<div class="flex-1 flex flex-col h-full overflow-hidden">
+
+    <!-- ── HEADER ── -->
+    <header class="bg-dark-card app-topbar border-b border-gray-700/50 px-6 flex items-center justify-between shrink-0" style="height:4.5rem">
+        <div class="flex items-center gap-4 min-w-0">
+            <div class="app-topbar-icon text-uem-green">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            </div>
+            <div class="app-topbar-copy min-w-0">
+                <p class="text-[11px] uppercase tracking-[0.24em] text-green-300 font-bold">Principal</p>
+                <h2 class="font-bold text-white text-base leading-tight">Visão Geral do Sistema</h2>
+            </div>
+            <div class="hidden md:flex items-center gap-2 bg-gray-800/50 border border-gray-700/40 px-3 py-1.5 rounded-xl ml-2 app-hero-meta">
+                <span class="live-dot w-2 h-2 rounded-full bg-green-400 shrink-0"></span>
+                <span class="text-[10px] text-gray-400 font-mono uppercase tracking-wide">Sistema Online</span>
+                <span class="text-[10px] text-gray-600 font-mono">·</span>
+                <span class="text-[10px] font-mono text-gray-400" id="clockDisplay"></span>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <!-- System status pills -->
+            <div id="statusPills" class="hidden md:flex items-center gap-2">
+                <!-- injected by JS -->
+            </div>
+            <div class="w-px h-7 bg-gray-700/60 mx-1"></div>
+            <!-- Refresh button -->
+            <button onclick="loadDashboard()" id="refreshBtn"
+                    class="app-btn-secondary flex items-center gap-1.5 text-gray-400 hover:text-white bg-gray-800/60 hover:bg-gray-700 border border-gray-700/50 px-3 py-2 rounded-xl text-xs font-medium transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refreshIcon"></i> Actualizar
+            </button>
+            <div class="w-px h-7 bg-gray-700/60 mx-1"></div>
+            <!-- User avatar -->
+            <div class="app-topbar-user cursor-pointer group" onclick="window.location='configuracoes.html'">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-semibold text-white leading-tight group-hover:text-uem-green transition" id="headerUserName">—</p>
+                    <p class="text-[10px] text-gray-500" id="headerUserProfile">—</p>
+                </div>
+                <div class="w-9 h-9 bg-uem-green rounded-full flex items-center justify-center text-white font-bold text-sm ring-2 ring-transparent group-hover:ring-uem-green/40 transition" id="headerUserInitials">?</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── CONTENT ── -->
+    <main class="app-main flex-1 overflow-y-auto p-6 space-y-5 fade-in">
+
+        <!-- ════ PAGE INTRO ════ -->
+        <div class="app-page-hero flex items-center justify-between">
+            <div>
+                <h3 class="text-2xl font-extrabold text-white tracking-tight">Dashboard</h3>
+                <p class="text-sm text-gray-500 mt-0.5">Monitoramento em tempo real do BioBanco MHN.</p>
+            </div>
+            <span class="app-hero-meta text-[11px] text-gray-500 font-mono flex items-center gap-1.5">
+                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                <span id="dateDisplayFull"></span>
+            </span>
+        </div>
+
+        <!-- ════ KPI CARDS ════ -->
+        <div class="grid grid-cols-2 xl:grid-cols-5 gap-4" id="kpiGrid">
+            <div class="skeleton h-28 rounded-2xl"></div>
+            <div class="skeleton h-28 rounded-2xl"></div>
+            <div class="skeleton h-28 rounded-2xl"></div>
+            <div class="skeleton h-28 rounded-2xl"></div>
+            <div class="skeleton h-28 rounded-2xl"></div>
+        </div>
+
+        <!-- ════ CHARTS + ACTIVITY ROW ════ -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+
+            <!-- LEFT: Bar chart (sample types) — takes 2 cols -->
+            <div class="xl:col-span-2 bg-dark-card border border-gray-700/50 rounded-2xl p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-5 shrink-0">
+                    <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-uem-green"></i>
+                        Distribuição por Tipo de Amostra
+                    </h3>
+                    <span class="text-[10px] text-gray-600 bg-gray-800/50 px-2.5 py-1 rounded-full border border-gray-700/40 font-mono uppercase tracking-wide">Acumulado</span>
+                </div>
+                <div class="relative flex-1" style="min-height:220px">
+                    <canvas id="chartSampleTypes"></canvas>
+                </div>
+            </div>
+
+            <!-- RIGHT: Activity feed -->
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-4 shrink-0">
+                    <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                        <i data-lucide="activity" class="w-4 h-4 text-uem-green"></i>
+                        Actividade Recente
+                    </h3>
+                    <a href="amostras.html" class="text-[10px] text-uem-green hover:underline font-medium">Ver tudo →</a>
+                </div>
+                <div id="activityFeed" class="flex-1 overflow-y-auto space-y-2 max-h-64 xl:max-h-none pr-1">
+                    <div class="skeleton h-14 rounded-xl"></div>
+                    <div class="skeleton h-14 rounded-xl opacity-80"></div>
+                    <div class="skeleton h-14 rounded-xl opacity-60"></div>
+                    <div class="skeleton h-14 rounded-xl opacity-40"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ════ SECOND CHARTS ROW ════ -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+
+            <!-- Monthly growth area chart — 2 cols -->
+            <div class="xl:col-span-2 bg-dark-card border border-gray-700/50 rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                        <i data-lucide="trending-up" class="w-4 h-4 text-blue-400"></i>
+                        Evolução de Recolhas
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <span class="flex items-center gap-1 text-[10px] text-uem-green font-mono">
+                            <span class="w-2 h-2 rounded-full bg-uem-green inline-block"></span> Amostras
+                        </span>
+                        <span class="text-[10px] text-gray-600 font-mono bg-gray-800/50 px-2 py-1 rounded-lg border border-gray-700/40">6 meses</span>
+                    </div>
+                </div>
+                <div class="relative" style="height:180px">
+                    <canvas id="chartMonthly"></canvas>
+                </div>
+            </div>
+
+            <!-- Alerts panel -->
+            <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-5 flex flex-col">
+                <h3 class="font-bold text-white text-sm flex items-center gap-2 mb-4 shrink-0">
+                    <i data-lucide="bell" class="w-4 h-4 text-red-400"></i>
+                    Alertas do Sistema
+                </h3>
+                <div id="alertsPanel" class="flex-1 space-y-2 overflow-y-auto max-h-52">
+                    <div class="skeleton h-16 rounded-xl"></div>
+                    <div class="skeleton h-16 rounded-xl opacity-70"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ════ FREEZER STATUS ROW ════ -->
+        <div class="bg-dark-card border border-gray-700/50 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                    <i data-lucide="snowflake" class="w-4 h-4 text-cyan-400"></i>
+                    Estado das Geleiras
+                </h3>
+                <a href="geleiras.html" class="text-[10px] text-cyan-400 hover:underline font-medium">Gerir →</a>
+            </div>
+            <div id="freezerStatusGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div class="skeleton h-20 rounded-xl"></div>
+                <div class="skeleton h-20 rounded-xl opacity-80"></div>
+                <div class="skeleton h-20 rounded-xl opacity-60"></div>
+            </div>
+        </div>
+
+    </main>
+</div><!-- /main -->
+</div><!-- /flex -->
+
+<!-- ══════════════════════════════════ SCRIPTS ══════════════════════════════════ -->
+<script src="auth.js"></script>
+<script src="sidebar.js"></script>
+<script>
+/* ══════════════════════ THEME (delega no sidebar.js) ══════════════════════ */
+// applySavedTheme e toggleTheme são geridos pelo sidebar.js globalmente.
+// isLight() mantém-se para os gráficos Chart.js.
+function isLight() { return !document.documentElement.classList.contains('dark'); }
+
+/* ══════════════════════ LOGOUT (delega no sidebar.js / auth.js) ══════════════════════ */
+// O botão de logout na sidebar chama openModal('modalLogout') ou auth.logout() via sidebar.js.
+// Manter alias para compatibilidade com chamadas inline existentes.
+function doLogout() { if (typeof auth !== 'undefined') auth.logout(); }
+
+/* ══════════════════════ CLOCK ══════════════════════ */
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clockDisplay').textContent =
+        now.toLocaleTimeString('pt-PT', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ══════════════════════ DATE ══════════════════════ */
+function initDates() {
+    const now = new Date();
+    const opts1 = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+    const opts2 = { day:'2-digit', month:'short', year:'numeric' };
+    const el1   = document.getElementById('dateDisplay');
+    const el2   = document.getElementById('dateDisplayFull');
+    if (el1) el1.textContent = now.toLocaleDateString('pt-PT', opts1);
+    if (el2) el2.textContent = now.toLocaleDateString('pt-PT', opts2);
+}
+
+/* ══════════════════════ USER INFO ══════════════════════ */
+function loadUserInfo() {
+    const user = (typeof auth !== 'undefined' && auth.getUser)
+        ? auth.getUser()
+        : JSON.parse(localStorage.getItem('biobank_user') || 'null');
+    if (!user) return;
+    const initials = user.name.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase();
+    const el_i = document.getElementById('headerUserInitials');
+    const el_n = document.getElementById('headerUserName');
+    const el_p = document.getElementById('headerUserProfile');
+    if (el_i) el_i.textContent = initials;
+    if (el_n) el_n.textContent = user.name;
+    if (el_p) el_p.textContent = user.profile || 'Utilizador';
+}
+
+/* ══════════════════════ CHART INSTANCES ══════════════════════ */
+let chartTypes   = null;
+let chartMonthly = null;
+
+/* ══════════════════════ COLOURS ══════════════════════ */
+const PALETTE = {
+    green:  '#009739',
+    blue:   '#38bdf8',
+    yellow: '#fbbf24',
+    red:    '#f87171',
+    purple: '#a78bfa',
+    teal:   '#2dd4bf',
+    orange: '#fb923c',
+    pink:   '#f472b6',
+};
+
+/* ══════════════════════ API ══════════════════════ */
+const BASE = 'http://localhost:8000/api';
+function tkn() { return localStorage.getItem('biobank_token') || ''; }
+const http = {
+    get: url => fetch(BASE + url, { headers:{ Authorization:'Bearer '+tkn(), Accept:'application/json' } })
+};
+const call = (typeof api !== 'undefined') ? api : http;
+
+/* ══════════════════════ REFRESH BUTTON ══════════════════════ */
+function setRefreshing(loading) {
+    const icon = document.getElementById('refreshIcon');
+    if (loading) icon.classList.add('animate-spin');
+    else         icon.classList.remove('animate-spin');
+}
+
+/* ══════════════════════ LOAD DASHBOARD ══════════════════════ */
+async function loadDashboard() {
+    setRefreshing(true);
+    try {
+        const res  = await call.get('/dashboard/stats');
+        const data = await res.json();
+        renderKPIs(data);
+        renderBarChart(data.sample_types_chart || []);
+        renderMonthlyChart(data.monthly_growth  || []);
+        renderActivity(data.recent_activity     || []);
+        renderAlerts(data.critical_alerts       || { count:0, message:'' });
+        renderFreezers(data.freezer_status      || []);
+        renderStatusPills(data);
+    } catch (err) {
+        console.warn('API unavailable — using mock data', err);
+        useMockData();
+    } finally {
+        setRefreshing(false);
+    }
+}
+
+/* ══════════════════════ MOCK DATA ══════════════════════ */
+function useMockData() {
+    renderKPIs({
+        total_samples:   347,
+        total_species:   89,
+        active_freezers: 4,
+        open_problem_reports: 3,
+        critical_alerts: {
+            count: 2,
+            message: 'GL-02 com temperatura instável',
+            items: [
+                { kind:'freezer', title:'Temperatura crítica em GL-02', message:'GL-02 com temperatura instável.' },
+                { kind:'problem', title:'Falha de equipamento', message:'PCR não conclui inicialização.' },
+            ]
+        }
+    });
+    renderBarChart([
+        { name:'Sangue', value:120 },
+        { name:'Tecido', value:89 },
+        { name:'Fezes',  value:55 },
+        { name:'Pelo',   value:43 },
+        { name:'Ecto',   value:28 },
+        { name:'Outro',  value:12 },
+    ]);
+    renderMonthlyChart([
+        { month:'Set', count:22 },
+        { month:'Out', count:31 },
+        { month:'Nov', count:29 },
+        { month:'Dez', count:38 },
+        { month:'Jan', count:42 },
+        { month:'Fev', count:47 },
+    ]);
+    renderActivity([
+        { description:'Nova amostra registada: LAB-2026-047', time:'2 min atrás',    type:'addition' },
+        { description:'Extracção DNA concluída — Lote 45',    time:'18 min atrás',   type:'lab' },
+        { description:'Problema reportado: Temperatura fora do esperado', time:'42 min atrás', type:'issue' },
+        { description:'Nova amostra registada: LAB-2026-046', time:'1 hora atrás',   type:'addition' },
+        { description:'Geleira UF-01 verificada',             time:'2 horas atrás',  type:'check' },
+        { description:'Nova amostra registada: LAB-2026-045', time:'3 horas atrás',  type:'addition' },
+        { description:'Relatório mensal exportado',           time:'5 horas atrás',  type:'report' },
+    ]);
+    renderAlerts({
+        count:2,
+        items:[
+            { kind:'freezer', title:'Temp. Crítica', message:'GL-02 com temperatura instável (-18°C). Verificar compressor.' },
+            { kind:'problem', title:'Ocorrência técnica', message:'Técnico reportou falha intermitente no equipamento de medição.' },
+        ]
+    });
+    renderFreezers([
+        { name:'Ultra-Freezer 01', code:'UF-01', temperature:-80, is_active:true },
+        { name:'Ultra-Freezer 02', code:'UF-02', temperature:-76, is_active:true },
+        { name:'Freezer -20°C',    code:'FR-01', temperature:-18, is_active:true, alert:true },
+        { name:'Câmara +4°C',      code:'CM-01', temperature:4,   is_active:false },
+    ]);
+    renderStatusPills({ total_samples:347, total_species:89, active_freezers:4, open_problem_reports:3, critical_alerts:{count:2} });
+}
+
+/* ══════════════════════ KPI CARDS ══════════════════════ */
+function renderKPIs(data) {
+    const alerts = data.critical_alerts || {};
+    const alertCount = alerts.count || 0;
+
+    const cards = [
+        {
+            label:'Total Amostras', value: fmtNum(data.total_samples || 0),
+            icon:'test-tube-2', color:'text-uem-green', bg:'bg-uem-green/10',
+            link:'amostras.html', badge:null
+        },
+        {
+            label:'Espécies', value: fmtNum(data.total_species || 0),
+            icon:'leaf', color:'text-blue-400', bg:'bg-blue-500/10',
+            link:'amostras.html', badge:null
+        },
+        {
+            label:'Geleiras Activas', value: data.active_freezers ?? '—',
+            icon:'snowflake', color:'text-cyan-400', bg:'bg-cyan-500/10',
+            link:'geleiras.html', badge:null
+        },
+        {
+            label:'Problemas Abertos', value: data.open_problem_reports ?? 0,
+            icon:'siren', color:(data.open_problem_reports || 0) > 0 ? 'text-orange-300' : 'text-gray-400',
+            bg:(data.open_problem_reports || 0) > 0 ? 'bg-orange-500/10' : 'bg-gray-500/10',
+            link:'problemas.html',
+            alert:(data.open_problem_reports || 0) > 0
+        },
+        {
+            label:'Alertas Críticos', value: alertCount,
+            icon:'alert-triangle', color: alertCount > 0 ? 'text-red-400' : 'text-gray-400',
+            bg: alertCount > 0 ? 'bg-red-500/10' : 'bg-gray-500/10',
+            link:(data.open_problem_reports || 0) > 0 ? 'problemas.html' : 'geleiras.html',
+            alert: alertCount > 0
+        },
+    ];
+
+    document.getElementById('kpiGrid').innerHTML = cards.map((c, i) => `
+        <a href="${c.link}" style="animation-delay:${i*60}ms"
+           class="kpi-card app-kpi-card fade-in bg-dark-card border ${c.alert ? 'border-red-500/50 alert-pulse' : 'border-gray-700/50'} rounded-2xl p-5 block cursor-pointer">
+            <div class="flex items-start justify-between mb-3">
+                <div class="${c.bg} p-2.5 rounded-xl">
+                    <i data-lucide="${c.icon}" class="w-5 h-5 ${c.color}"></i>
+                </div>
+                ${c.alert ? `<span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950/60 text-red-400 border border-red-800/50 uppercase tracking-wider">Atenção</span>` : ''}
+            </div>
+            <p class="text-3xl font-extrabold text-white tracking-tight leading-none">${c.value}</p>
+            <p class="text-xs text-gray-500 mt-1.5">${c.label}</p>
+        </a>
+    `).join('');
+    lucide.createIcons();
+}
+
+/* ══════════════════════ BAR CHART: Sample Types ══════════════════════ */
+function renderBarChart(rawData) {
+    const labels = rawData.map(d => d.name);
+    const values = rawData.map(d => d.value);
+    const colors = [PALETTE.green, PALETTE.blue, PALETTE.yellow, PALETTE.red, PALETTE.purple, PALETTE.teal, PALETTE.orange, PALETTE.pink];
+    const bgColors = labels.map((_, i) => colors[i % colors.length]);
+
+    const gridColor = isLight() ? 'rgba(0,0,0,0.06)' : '#1e3a5f33';
+    const tickColor = isLight() ? '#94a3b8' : '#64748b';
+
+    const cfg = {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                data: values,
+                backgroundColor: bgColors.map(c => c + 'cc'),
+                borderColor:     bgColors,
+                borderWidth:     1.5,
+                borderRadius:    4,
+                maxBarThickness: 56,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    titleColor: '#f1f5f9',
+                    bodyColor: '#94a3b8',
+                    padding: 10,
+                    callbacks: { label: ctx => ` ${fmtNum(ctx.parsed.y)} amostras` }
+                }
+            },
+            scales: {
+                x: { ticks: { color: tickColor, font: { size:11 } }, grid: { display:false }, border: { display:false } },
+                y: { ticks: { color: tickColor, font: { size:11 } }, grid: { color: gridColor }, border: { display:false } }
+            }
+        }
+    };
+
+    const ctx = document.getElementById('chartSampleTypes').getContext('2d');
+    if (chartTypes) chartTypes.destroy();
+    chartTypes = new Chart(ctx, cfg);
+}
+
+/* ══════════════════════ LINE CHART: Monthly Growth ══════════════════════ */
+function renderMonthlyChart(rawData) {
+    const labels = rawData.map(d => d.month);
+    const values = rawData.map(d => d.count);
+
+    const gridColor = isLight() ? 'rgba(0,0,0,0.06)' : '#1e3a5f33';
+    const tickColor = isLight() ? '#94a3b8' : '#64748b';
+
+    const ctx = document.getElementById('chartMonthly').getContext('2d');
+
+    // Gradient fill
+    const gradient = ctx.createLinearGradient(0, 0, 0, 180);
+    gradient.addColorStop(0, 'rgba(0,151,57,0.35)');
+    gradient.addColorStop(1, 'rgba(0,151,57,0.00)');
+
+    const cfg = {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [{
+                data: values,
+                borderColor: PALETTE.green,
+                backgroundColor: gradient,
+                fill: true,
+                tension: 0.45,
+                pointBackgroundColor: PALETTE.green,
+                pointBorderColor: '#1e293b',
+                pointBorderWidth: 2,
+                pointRadius: 5,
+                pointHoverRadius: 7,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    titleColor: '#f1f5f9',
+                    bodyColor: '#94a3b8',
+                    padding: 10,
+                    callbacks: { label: ctx => ` ${fmtNum(ctx.parsed.y)} entradas` }
+                }
+            },
+            scales: {
+                x: { ticks: { color: tickColor, font: { size:11 } }, grid: { display:false }, border: { display:false } },
+                y: { ticks: { color: tickColor, font: { size:11 } }, grid: { color: gridColor }, border: { display:false } }
+            }
+        }
+    };
+
+    if (chartMonthly) chartMonthly.destroy();
+    chartMonthly = new Chart(ctx, cfg);
+}
+
+/* ══════════════════════ ACTIVITY FEED ══════════════════════ */
+const ACT_META = {
+    addition: { icon:'plus-circle',  color:'text-uem-green',  bg:'bg-uem-green/10',  label:'Registo' },
+    lab:      { icon:'flask-conical',color:'text-blue-400',   bg:'bg-blue-500/10',   label:'Lab' },
+    check:    { icon:'check-circle', color:'text-cyan-400',   bg:'bg-cyan-500/10',   label:'Verificação' },
+    report:   { icon:'file-text',    color:'text-purple-400', bg:'bg-purple-500/10', label:'Relatório' },
+    issue:    { icon:'siren',        color:'text-orange-300', bg:'bg-orange-500/10', label:'Problema' },
+    default:  { icon:'activity',     color:'text-gray-400',   bg:'bg-gray-500/10',   label:'Acção' },
+};
+
+function renderActivity(items) {
+    const el = document.getElementById('activityFeed');
+    if (!items.length) {
+        el.innerHTML = '<p class="text-center text-gray-600 text-sm py-6">Sem actividade recente.</p>';
+        return;
+    }
+    el.innerHTML = items.map(item => {
+        const m = ACT_META[item.type] || ACT_META.default;
+        return `
+        <div class="app-record-card flex items-start gap-3 p-3 rounded-xl bg-gray-800/30 border border-gray-700/20 hover:border-gray-600/40 transition cursor-pointer group">
+            <div class="${m.bg} p-2 rounded-lg shrink-0 mt-0.5">
+                <i data-lucide="${m.icon}" class="w-3.5 h-3.5 ${m.color}"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-xs text-gray-200 leading-snug">${item.description}</p>
+                <p class="text-[10px] text-gray-600 mt-1 font-mono">${item.time}</p>
+            </div>
+            <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-gray-700/60 text-gray-500 shrink-0 font-medium">${m.label}</span>
+        </div>`;
+    }).join('');
+    lucide.createIcons();
+}
+
+/* ══════════════════════ ALERTS PANEL ══════════════════════ */
+function renderAlerts(alertData) {
+    const el    = document.getElementById('alertsPanel');
+    const count = alertData.count || 0;
+    const items = Array.isArray(alertData.items) ? alertData.items : [];
+    const msg   = alertData.message || '';
+
+    if (count === 0) {
+        el.innerHTML = `
+        <div class="app-record-card flex items-center gap-3 p-4 rounded-xl bg-green-950/30 border border-green-800/40">
+            <i data-lucide="check-circle" class="w-5 h-5 text-green-400 shrink-0"></i>
+            <div>
+                <p class="text-sm font-semibold text-green-400">Sistema Estável</p>
+                <p class="text-[11px] text-green-700 mt-0.5">Nenhum alerta activo.</p>
+            </div>
+        </div>`;
+        lucide.createIcons();
+        return;
+    }
+
+    const alerts = (items.length ? items : [
+        { kind:'freezer', title:'Alerta do Sistema', message: msg || 'Existem alertas activos a verificar.' }
+    ]).slice(0, Math.max(count, 1)).map(item => {
+        if (item.kind === 'problem') {
+            return { icon:'siren', color:'text-orange-300', bg:'bg-orange-950/40 border-orange-800/40', title:item.title || 'Problema técnico', msg:item.message };
+        }
+
+        return { icon:'thermometer', color:'text-red-400', bg:'bg-red-950/40 border-red-800/40', title:item.title || 'Temp. Crítica', msg:item.message };
+    });
+
+    el.innerHTML = alerts.map(a => `
+        <div class="app-record-card flex items-start gap-3 p-3.5 rounded-xl ${a.bg} border">
+            <i data-lucide="${a.icon}" class="w-4 h-4 ${a.color} shrink-0 mt-0.5"></i>
+            <div class="min-w-0">
+                <p class="text-xs font-bold text-white">${a.title}</p>
+                <p class="text-[11px] text-gray-400 mt-0.5 leading-snug">${a.msg}</p>
+            </div>
+        </div>`).join('');
+    lucide.createIcons();
+}
+
+/* ══════════════════════ FREEZER STATUS GRID ══════════════════════ */
+function renderFreezers(freezers) {
+    const el = document.getElementById('freezerStatusGrid');
+    if (!freezers.length) {
+        el.innerHTML = '<p class="text-gray-600 text-sm col-span-full text-center py-4">Nenhuma geleira registada.</p>';
+        return;
+    }
+    el.innerHTML = freezers.map(f => {
+        const temp = parseFloat(f.temperature);
+        const tempColor = temp <= -60 ? 'text-cyan-300' : temp <= -20 ? 'text-blue-400' : temp < 10 ? 'text-yellow-400' : 'text-red-400';
+        const isAlert   = f.alert || temp > -20;
+        const isActive  = f.is_active !== false;
+        return `
+        <div class="app-record-card p-4 rounded-xl border ${isAlert ? 'border-red-700/50 bg-red-950/20' : isActive ? 'border-gray-700/40 bg-gray-800/20' : 'border-gray-700/20 bg-gray-800/10 opacity-50'} transition hover:border-gray-600/60">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="snowflake" class="w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-gray-600'}"></i>
+                    <span class="text-xs font-semibold text-white truncate">${f.name}</span>
+                </div>
+                ${isAlert ? '<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>' : ''}
+            </div>
+            <div class="flex items-end justify-between">
+                <span class="font-mono font-bold text-lg ${tempColor}">${temp > 0 ? '+' : ''}${temp}°C</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-green-900/40 text-green-400 border border-green-800/40' : 'bg-gray-800/60 text-gray-600 border border-gray-700/30'} font-medium">${isActive ? 'Activa' : 'Inactiva'}</span>
+            </div>
+            <p class="text-[10px] text-gray-600 font-mono mt-1">${f.code || ''}</p>
+        </div>`;
+    }).join('');
+    lucide.createIcons();
+}
+
+/* ══════════════════════ STATUS PILLS (header) ══════════════════════ */
+function renderStatusPills(data) {
+    const el    = document.getElementById('statusPills');
+    const count = data.critical_alerts?.count || 0;
+    const problems = data.open_problem_reports || 0;
+    el.innerHTML = `
+        <div class="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1 rounded-lg border ${count > 0 ? 'bg-red-950/40 border-red-800/40 text-red-400' : 'bg-green-950/30 border-green-800/30 text-green-400'}">
+            <i data-lucide="${count > 0 ? 'alert-triangle' : 'shield-check'}" class="w-3 h-3"></i>
+            ${count > 0 ? count + ' alerta' + (count > 1 ? 's' : '') : 'Sem alertas'}
+        </div>
+        <div class="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1 rounded-lg border ${problems > 0 ? 'bg-orange-950/40 border-orange-800/40 text-orange-300' : 'bg-gray-800/60 border-gray-700/40 text-gray-400'}">
+            <i data-lucide="siren" class="w-3 h-3"></i>
+            ${problems > 0 ? problems + ' problema' + (problems > 1 ? 's' : '') : 'Sem problemas'}
+        </div>
+        <div class="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1 rounded-lg border bg-cyan-950/30 border-cyan-800/30 text-cyan-400">
+            <i data-lucide="snowflake" class="w-3 h-3"></i>
+            ${data.active_freezers || 0} geleiras
+        </div>`;
+    lucide.createIcons();
+}
+
+/* ══════════════════════ CHART THEME UPDATE ══════════════════════ */
+function updateChartTheme() {
+    [chartTypes, chartMonthly].forEach(chart => {
+        if (!chart) return;
+        const light   = isLight();
+        const grid    = light ? 'rgba(0,0,0,0.06)' : '#1e3a5f33';
+        const tick    = light ? '#94a3b8' : '#64748b';
+        if (chart.options.scales?.x) chart.options.scales.x.ticks.color = tick;
+        if (chart.options.scales?.y) {
+            chart.options.scales.y.ticks.color = tick;
+            chart.options.scales.y.grid.color  = grid;
+        }
+        chart.update('none');
+    });
+}
+
+/* ══════════════════════ HELPERS ══════════════════════ */
+function fmtNum(n) {
+    if (typeof n !== 'number') return n;
+    return n >= 1000 ? (n / 1000).toFixed(1).replace('.0','') + 'k' : String(n);
+}
+
+/* ══════════════════════ BOOT ══════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+    // Nota: tema já aplicado pelo snippet anti-flash no <head> e gerido pelo sidebar.js
+    lucide.createIcons();
+    initDates();
+    loadUserInfo();
+    loadDashboard();
+
+    // Auto-refresh a cada 5 minutos
+    setInterval(loadDashboard, 5 * 60 * 1000);
+});
+</script>
+</body>
+</html>
